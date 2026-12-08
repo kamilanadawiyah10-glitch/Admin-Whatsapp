@@ -15,7 +15,23 @@ Aplikasi untuk membalas chat WhatsApp secara otomatis. **Semua kalimat bisa diub
 - 💬 **Coba Bot**: uji semua balasan di browser **tanpa** menyambungkan WhatsApp
 - 📜 Riwayat pesan terbaru
 
-## Cara menjalankan
+## 📲 Versi aplikasi Android (APK) — paling mudah
+
+Download: **https://github.com/kamilanadawiyah10-glitch/Admin-Whatsapp/releases/download/apk-terbaru/BotBalasWA.apk**
+
+1. Buka link di atas di Chrome HP → download → buka file `BotBalasWA.apk` → **Install**
+   (jika diminta, izinkan "Instal aplikasi tidak dikenal" untuk Chrome).
+2. Buka aplikasi **Bot Balas WA** → tab **Koneksi** → ikuti langkahnya:
+   izinkan **akses notifikasi** dan **jangan batasi baterai**.
+   - Android 13+: jika izin notifikasi tidak bisa diaktifkan, buka **Info aplikasi → ⋮ → Izinkan setelan terbatas**.
+3. Atur kalimat di tab **Sambutan & Menu** / **FAQ** → **Simpan** → coba di tab **Coba Bot**.
+4. Minta teman chat ke nomor WhatsApp Business kamu.
+
+Cara kerja: aplikasi membaca notifikasi **WhatsApp Business** lalu membalas lewat tombol "Balas" di notifikasi.
+Notifikasi WhatsApp Business harus menyala; chat yang sedang terbuka di layar tidak dibalas; hanya teks.
+APK dibuat otomatis oleh GitHub Actions setiap ada perubahan (folder `android/` dan `public/`).
+
+## Cara menjalankan (versi komputer / Termux)
 
 > 📱 **Mau gratis di HP Android?** Ikuti **[PANDUAN-HP.md](PANDUAN-HP.md)**.
 
