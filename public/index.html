@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin Bot WhatsApp</title>
+<style>
+  :root {
+    --hijau: #128c7e; --hijau-tua: #075e54; --hijau-muda: #dcf8c6; --bg: #f0f2f5;
+    --kartu: #fff; --teks: #1f2933; --abu: #667781; --garis: #e3e6ea; --merah: #d93025;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--teks); }
+  header { background: var(--hijau-tua); color: #fff; padding: 14px 20px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; flex: 1; }
+  .badge { font-size: 13px; padding: 4px 10px; border-radius: 99px; background: rgba(255,255,255,.18); }
+  .badge.on { background: #25d366; }
+  nav { display: flex; gap: 4px; overflow-x: auto; background: var(--hijau-tua); padding: 0 12px; }
+  nav button { background: none; border: 0; color: #cfe9e5; padding: 12px 14px; font-size: 14px; cursor: pointer; border-bottom: 3px solid transparent; white-space: nowrap; }
+  nav button.aktif { color: #fff; border-bottom-color: #25d366; font-weight: 600; }
+  main { max-width: 900px; margin: 0 auto; padding: 20px 14px 100px; }
+  section { display: none; } section.aktif { display: block; }
+  .kartu { background: var(--kartu); border-radius: 12px; padding: 18px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .kartu h2 { font-size: 16px; margin: 0 0 4px; }
+  .bantu { color: var(--abu); font-size: 13px; margin: 0 0 12px; line-height: 1.5; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+  input[type=text], input[type=number], input[type=time], textarea, select {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--garis); border-radius: 8px; font: inherit; font-size: 14px; background: #fff;
+  }
+  textarea { min-height: 90px; resize: vertical; line-height: 1.45; }
+  input:focus, textarea:focus, select:focus { outline: 2px solid var(--hijau); border-color: transparent; }
+  .baris { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+  .baris > * { flex: 1; min-width: 120px; }
+  .item { border: 1px solid var(--garis); border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #fafbfc; }
+  .item-atas { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+  .item-atas .kode { flex: 0 0 70px; min-width: 70px; }
+  .item-atas .judul { flex: 1; min-width: 160px; }
+  .item-atas .tipe { flex: 0 0 190px; min-width: 150px; }
+  .item-atas label, .item label { margin-top: 0; }
+  .item textarea { margin-top: 8px; }
+  .btn { border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-size: 14px; cursor: pointer; background: var(--hijau); color: #fff; font-weight: 600; }
+  .btn:hover { filter: brightness(1.08); }
+  .btn.kedua { background: #e9edef; color: var(--teks); }
+  .btn.hapus { background: none; color: var(--merah); padding: 8px; font-weight: 500; }
+  .btn.kecil { padding: 6px 10px; font-size: 13px; }
+  .simpan-bar { position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--garis); padding: 10px 16px; display: flex; justify-content: center; gap: 10px; align-items: center; transform: translateY(110%); transition: transform .2s; z-index: 5; }
+  .simpan-bar.tampil { transform: none; }
+  .switch { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 14px; margin: 10px 0; cursor: pointer; }
+  .switch input { width: 20px; height: 20px; accent-color: var(--hijau); }
+  .hari { display: flex; gap: 6px; flex-wrap: wrap; }
+  .hari label { display: flex; align-items: center; gap: 4px; font-weight: 500; margin: 0; padding: 6px 10px; border: 1px solid var(--garis); border-radius: 99px; cursor: pointer; }
+  .qr { text-align: center; }
+  .qr img { width: 260px; max-width: 100%; border: 8px solid #fff; border-radius: 12px; box-shadow: 0 2px 10px rgba(0,0,0,.1); }
+  ol.langkah { line-height: 1.8; padding-left: 20px; font-size: 14px; }
+  .chip { display: inline-block; background: #e7f5f2; color: var(--hijau-tua); border-radius: 6px; padding: 1px 6px; font-family: ui-monospace, monospace; font-size: 12px; }
+  /* Simulator */
+  .hp { background: #efeae2; border-radius: 12px; height: 480px; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .bubble { max-width: 80%; padding: 7px 10px; border-radius: 8px; font-size: 14px; line-height: 1.4; white-space: pre-wrap; word-wrap: break-word; box-shadow: 0 1px .5px rgba(0,0,0,.13); }
+  .bubble.saya { align-self: flex-end; background: var(--hijau-muda); }
+  .bubble.bot { align-self: flex-start; background: #fff; }
+  .catatan { align-self: center; font-size: 12px; color: var(--abu); background: rgba(255,255,255,.75); padding: 3px 10px; border-radius: 8px; text-align: center; }
+  .kirim { display: flex; gap: 8px; margin-top: 10px; }
+  .kirim input { flex: 1; }
+  .riwayat-item { padding: 10px 0; border-bottom: 1px solid var(--garis); font-size: 14px; }
+  .riwayat-item .meta { color: var(--abu); font-size: 12px; margin-bottom: 3px; }
+  .riwayat-item .isi { white-space: pre-wrap; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; margin-right: 6px; font-weight: 600; }
+  .tag.pelanggan { background: #e3f2fd; color: #1565c0; } .tag.bot { background: #e7f5f2; color: var(--hijau-tua); } .tag.admin { background: #fff3e0; color: #e65100; }
+  .toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 18px; border-radius: 8px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 10; }
+  .toast.tampil { opacity: 1; }
+  .preview { background: #efeae2; border-radius: 10px; padding: 12px; margin-top: 10px; }
+  .preview .bubble { max-width: 100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🤖 Admin Bot Balas Otomatis WhatsApp</h1>
+  <span id="badge" class="badge">memuat…</span>
+</header>
+<nav id="tabs">
+  <button data-tab="koneksi" class="aktif">📱 Koneksi</button>
+  <button data-tab="sambutan">👋 Sambutan & Menu</button>
+  <button data-tab="faq">❓ FAQ</button>
+  <button data-tab="pengaturan">⚙️ Pengaturan</button>
+  <button data-tab="coba">💬 Coba Bot</button>
+  <button data-tab="riwayat">📜 Riwayat</button>
+</nav>
+
+<main>
+  <!-- KONEKSI -->
+  <section id="koneksi" class="aktif">
+    <div class="kartu">
+      <h2>Sambungkan nomor WhatsApp</h2>
+      <div id="statusBox" class="bantu">Memeriksa status…</div>
+      <div class="qr" id="qrBox"></div>
+      <ol class="langkah">
+        <li>Buka <b>WhatsApp</b> (atau WhatsApp Business) di HP yang nomornya mau dijadikan bot.</li>
+        <li>Ketuk <b>⋮ / Setelan → Perangkat tertaut → Tautkan perangkat</b>.</li>
+        <li>Scan QR code di atas.</li>
+        <li>Selesai! Coba kirim chat dari nomor lain ke nomor tersebut.</li>
+      </ol>
+      <p class="bantu">💡 Belum mau menyambungkan? Buka tab <b>Coba Bot</b> untuk mencoba balasan dulu tanpa WhatsApp.</p>
+      <button class="btn kedua" id="btnLogout" style="display:none">Putuskan / ganti nomor</button>
+    </div>
+  </section>
+
+  <!-- SAMBUTAN & MENU -->
+  <section id="sambutan">
+    <div class="kartu">
+      <h2>Pesan sambutan</h2>
+      <p class="bantu">Dikirim saat orang pertama kali chat (atau chat lagi setelah lama tidak membalas).
+        Kode yang bisa dipakai: <span class="chip">{nama}</span> = nama WhatsApp pengirim,
+        <span class="chip">{menu}</span> = daftar menu di bawah.</p>
+      <textarea id="f-sambutan" rows="6" data-field="sambutan"></textarea>
+    </div>
+
+    <div class="kartu">
+      <h2>Menu pilihan</h2>
+      <p class="bantu">Pelanggan cukup membalas dengan <b>kode</b>-nya (misalnya <b>1</b>) untuk mendapat balasan.
+        Pilih tipe <b>Alihkan ke admin</b> supaya bot berhenti membalas chat tersebut dan kamu bisa membalas sendiri.</p>
+      <label>Kalimat pembuka menu</label>
+      <input type="text" data-field="judulMenu">
+      <div id="daftarMenu" style="margin-top:14px"></div>
+      <button class="btn kedua" id="tambahMenu">+ Tambah menu</button>
+      <label>Kalimat penutup menu</label>
+      <input type="text" data-field="penutupMenu">
+      <label>Kata yang menampilkan menu lagi (pisahkan dengan koma)</label>
+      <input type="text" data-field="kataKunciMenu" data-list>
+      <div class="preview"><div class="bantu" style="margin:0 0 6px">Pratinjau menu:</div><div class="bubble bot" id="previewMenu"></div></div>
+    </div>
+
+    <div class="kartu">
+      <h2>Kalau bot tidak mengerti</h2>
+      <p class="bantu">Dikirim jika pesan tidak cocok dengan menu maupun FAQ.</p>
+      <textarea data-field="tidakDimengerti" rows="3"></textarea>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section id="faq">
+    <div class="kartu">
+      <h2>FAQ (pertanyaan yang sering ditanyakan)</h2>
+      <p class="bantu">Jika pesan pelanggan mengandung salah satu <b>kata kunci</b>, bot membalas dengan jawabannya.
+        Kata kunci dicocokkan per <b>kata utuh</b> (huruf besar/kecil tidak berpengaruh): <i>biaya</i> cocok dengan "berapa <b>biaya</b> kelasnya?",
+        tapi tidak dengan "biayanya". Jadi tambahkan variasi seperti <i>biayanya, harganya</i>. Boleh juga frasa, misalnya <i>terima kasih</i>.</p>
+      <div id="daftarFaq"></div>
+      <button class="btn kedua" id="tambahFaq">+ Tambah FAQ</button>
+    </div>
+  </section>
+
+  <!-- PENGATURAN -->
+  <section id="pengaturan">
+    <div class="kartu">
+      <h2>Bot</h2>
+      <label class="switch"><input type="checkbox" data-field="bot.aktif"> Bot aktif (membalas otomatis)</label>
+      <label class="switch"><input type="checkbox" data-field="bot.abaikanGrup"> Abaikan chat grup</label>
+      <div class="baris">
+        <div><label>Sambut ulang jika tidak chat selama (jam)</label><input type="number" min="0" step="0.5" data-field="bot.jedaSesiJam" data-num></div>
+        <div><label>Bot diam saat admin menangani (menit)</label><input type="number" min="1" data-field="bot.jedaAdminMenit" data-num></div>
+        <div><label>Jeda "sedang mengetik…" (detik)</label><input type="number" min="0" step="0.5" data-field="bot.jedaKetikDetik" data-num></div>
+      </div>
+      <p class="bantu" style="margin-top:10px">Jika kamu membalas chat <b>manual dari HP</b>, bot otomatis diam di chat itu selama waktu di atas, supaya tidak menyela. Pelanggan bisa mengetik <b>menu</b> untuk memanggil bot lagi.</p>
+    </div>
+
+    <div class="kartu">
+      <h2>Jam operasional</h2>
+      <label class="switch"><input type="checkbox" data-field="jamKerja.aktif"> Kirim pesan khusus di luar jam operasional</label>
+      <div class="baris">
+        <div><label>Mulai</label><input type="time" data-field="jamKerja.mulai"></div>
+        <div><label>Selesai</label><input type="time" data-field="jamKerja.selesai"></div>
+      </div>
+      <label>Hari buka</label>
+      <div class="hari" id="hari"></div>
+      <label>Pesan di luar jam operasional</label>
+      <textarea data-field="jamKerja.pesan" rows="3"></textarea>
+    </div>
+
+    <div class="kartu">
+      <h2>Reset</h2>
+      <p class="bantu">Kembalikan semua kalimat ke contoh bawaan.</p>
+      <button class="btn kedua" id="btnReset">Kembalikan ke bawaan</button>
+    </div>
+  </section>
+
+  <!-- COBA -->
+  <section id="coba">
+    <div class="kartu">
+      <h2>Coba bot di sini</h2>
+      <p class="bantu">Ketik seperti pelanggan. Balasan memakai pengaturan yang sudah <b>disimpan</b>. Tidak ada pesan yang dikirim ke WhatsApp.</p>
+      <div class="baris" style="margin-bottom:10px">
+        <div><label>Nama pelanggan (untuk {nama})</label><input type="text" id="simNama" value="Budi"></div>
+      </div>
+      <div class="hp" id="hp"></div>
+      <div class="kirim">
+        <input type="text" id="simTeks" placeholder="Ketik pesan…" autocomplete="off">
+        <button class="btn" id="simKirim">Kirim</button>
+      </div>
+      <div class="baris" style="margin-top:10px">
+        <button class="btn kedua kecil" id="simUlang">↺ Mulai chat baru</button>
+        <button class="btn kedua kecil" id="simLompat">⏩ Lompati waktu (+1 hari)</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIWAYAT -->
+  <section id="riwayat">
+    <div class="kartu">
+      <h2>Riwayat terbaru</h2>
+      <p class="bantu">Pesan yang masuk dan dibalas bot sejak aplikasi dinyalakan (tidak disimpan permanen).</p>
+      <button class="btn kedua kecil" id="muatRiwayat">↻ Muat ulang</button>
+      <div id="daftarRiwayat"></div>
+    </div>
+  </section>
+</main>
+
+<div class="simpan-bar" id="simpanBar">
+  <span class="bantu" style="margin:0">Ada perubahan yang belum disimpan</span>
+  <button class="btn kedua" id="btnBatal">Batal</button>
+  <button class="btn" id="btnSimpan">💾 Simpan</button>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const NAMA_HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+let cfg = null;
+
+const api = async (url, opt = {}) => {
+  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opt, body: opt.body && JSON.stringify(opt.body) });
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+};
+const toast = (t) => { const el = $('#toast'); el.textContent = t; el.classList.add('tampil'); setTimeout(() => el.classList.remove('tampil'), 2000); };
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// Format WhatsApp sederhana: *tebal*, _miring_, ~coret~
+const waFormat = (s) => esc(s).replace(/\*([^*\n]+)\*/g, '<b>$1</b>').replace(/(^|\s)_([^_\n]+)_/g, '$1<i>$2</i>').replace(/~([^~\n]+)~/g, '<s>$1</s>');
+const getPath = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
+const setPath = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
+const tandaiBerubah = () => { $('#simpanBar').classList.add('tampil'); renderPreview(); };
+
+// ---------- Tab ----------
+$('#tabs').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#tabs button').forEach((x) => x.classList.toggle('aktif', x === b));
+  document.querySelectorAll('main section').forEach((s) => s.classList.toggle('aktif', s.id === b.dataset.tab));
+  if (b.dataset.tab === 'riwayat') muatRiwayat();
+  if (b.dataset.tab === 'coba' && !$('#hp').children.length) catatan('Mulai dengan mengetik apa saja, misalnya "halo" 👋');
+});
+
+// ---------- Form ----------
+function isiForm() {
+  document.querySelectorAll('[data-field]').forEach((el) => {
+    const v = getPath(cfg, el.dataset.field);
+    if (el.type === 'checkbox') el.checked = !!v;
+    else if ('list' in el.dataset) el.value = (v || []).join(', ');
+    else el.value = v ?? '';
+  });
+  $('#hari').innerHTML = NAMA_HARI.map((n, i) =>
+    `<label><input type="checkbox" value="${i}" ${cfg.jamKerja.hari.includes(i) ? 'checked' : ''}> ${n}</label>`).join('');
+  renderMenu(); renderFaq(); renderPreview();
+  $('#simpanBar').classList.remove('tampil');
+}
+
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (el.dataset.field) {
+    let v = el.type === 'checkbox' ? el.checked : el.value;
+    if ('num' in el.dataset) v = Number(v);
+    if ('list' in el.dataset) v = v.split(',').map((x) => x.trim()).filter(Boolean);
+    setPath(cfg, el.dataset.field, v); tandaiBerubah();
+  } else if (el.closest('#hari')) {
+    cfg.jamKerja.hari = [...document.querySelectorAll('#hari input:checked')].map((x) => Number(x.value)); tandaiBerubah();
+  } else if (el.dataset.menu !== undefined) {
+    cfg.menu[el.dataset.menu][el.dataset.key] = el.value; tandaiBerubah();
+  } else if (el.dataset.faq !== undefined) {
+    const f = cfg.faq[el.dataset.faq];
+    f[el.dataset.key] = el.dataset.key === 'kataKunci' ? el.value.split(',').map((x) => x.trim()).filter(Boolean) : el.value;
+    tandaiBerubah();
+  }
+});
+document.addEventListener('change', (e) => { if (e.target.dataset.menu !== undefined && e.target.tagName === 'SELECT') renderMenu(); });
+
+function renderMenu() {
+  $('#daftarMenu').innerHTML = cfg.menu.map((m, i) => `
+    <div class="item">
+      <div class="item-atas">
+        <div class="kode"><label>Kode</label><input type="text" data-menu="${i}" data-key="kode" value="${esc(m.kode)}"></div>
+        <div class="judul"><label>Judul menu</label><input type="text" data-menu="${i}" data-key="judul" value="${esc(m.judul)}"></div>
+        <div class="tipe"><label>Tipe</label>
+          <select data-menu="${i}" data-key="tipe">
+            <option value="balas" ${m.tipe === 'balas' ? 'selected' : ''}>Balas otomatis</option>
+            <option value="admin" ${m.tipe === 'admin' ? 'selected' : ''}>Alihkan ke admin</option>
+          </select></div>
+        <div style="flex:0">
+          <button class="btn hapus" title="Naik" data-aksi="naik" data-i="${i}">↑</button>
+          <button class="btn hapus" title="Hapus" data-aksi="hapusMenu" data-i="${i}">🗑</button>
+        </div>
+      </div>
+      <textarea data-menu="${i}" data-key="balasan" rows="4" placeholder="Balasan ketika pelanggan memilih menu ini">${esc(m.balasan)}</textarea>
+    </div>`).join('') || '<p class="bantu">Belum ada menu.</p>';
+}
+
+function renderFaq() {
+  $('#daftarFaq').innerHTML = cfg.faq.map((f, i) => `
+    <div class="item">
+      <div class="item-atas">
+        <div class="judul"><label>Pertanyaan (catatan untukmu)</label><input type="text" data-faq="${i}" data-key="pertanyaan" value="${esc(f.pertanyaan)}"></div>
+        <div style="flex:0"><button class="btn hapus" data-aksi="hapusFaq" data-i="${i}">🗑</button></div>
+      </div>
+      <label style="margin-top:8px">Kata kunci (pisahkan dengan koma)</label>
+      <input type="text" data-faq="${i}" data-key="kataKunci" value="${esc(f.kataKunci.join(', '))}">
+      <textarea data-faq="${i}" data-key="jawaban" rows="3" placeholder="Jawaban bot">${esc(f.jawaban)}</textarea>
+    </div>`).join('') || '<p class="bantu">Belum ada FAQ.</p>';
+}
+
+function renderPreview() {
+  const lines = [];
+  if (cfg.judulMenu) lines.push(cfg.judulMenu, '');
+  cfg.menu.forEach((m) => lines.push(`*${m.kode}.* ${m.judul}`));
+  if (cfg.penutupMenu) lines.push('', cfg.penutupMenu);
+  $('#previewMenu').innerHTML = waFormat(lines.join('\n'));
+}
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-aksi]'); if (!b) return;
+  const i = Number(b.dataset.i);
+  if (b.dataset.aksi === 'hapusMenu' && confirm('Hapus menu ini?')) { cfg.menu.splice(i, 1); renderMenu(); tandaiBerubah(); }
+  if (b.dataset.aksi === 'naik' && i > 0) { [cfg.menu[i - 1], cfg.menu[i]] = [cfg.menu[i], cfg.menu[i - 1]]; renderMenu(); tandaiBerubah(); }
+  if (b.dataset.aksi === 'hapusFaq' && confirm('Hapus FAQ ini?')) { cfg.faq.splice(i, 1); renderFaq(); tandaiBerubah(); }
+});
+$('#tambahMenu').onclick = () => {
+  const kodes = cfg.menu.map((m) => Number(m.kode)).filter((n) => !isNaN(n));
+  cfg.menu.push({ kode: String((kodes.length ? Math.max(...kodes) : 0) + 1), judul: 'Menu baru', tipe: 'balas', balasan: '' });
+  renderMenu(); tandaiBerubah();
+};
+$('#tambahFaq').onclick = () => { cfg.faq.push({ pertanyaan: 'Pertanyaan baru', kataKunci: [], jawaban: '' }); renderFaq(); tandaiBerubah(); };
+
+$('#btnSimpan').onclick = async () => {
+  const kodes = cfg.menu.map((m) => m.kode.trim().toLowerCase());
+  if (new Set(kodes).size !== kodes.length) return toast('⚠️ Ada kode menu yang sama, ganti dulu ya');
+  cfg = await api('/api/config', { method: 'PUT', body: cfg });
+  isiForm(); toast('✅ Tersimpan');
+};
+$('#btnBatal').onclick = async () => { cfg = await api('/api/config'); isiForm(); };
+$('#btnReset').onclick = async () => {
+  if (!confirm('Semua kalimat akan diganti contoh bawaan. Lanjutkan?')) return;
+  cfg = await api('/api/config/reset', { method: 'POST' }); isiForm(); toast('Dikembalikan ke bawaan');
+};
+window.addEventListener('beforeunload', (e) => { if ($('#simpanBar').classList.contains('tampil')) e.preventDefault(); });
+
+// ---------- Status ----------
+async function cekStatus() {
+  try {
+    const s = await api('/api/status');
+    const label = { terhubung: '● Terhubung', menunggu_qr: 'Menunggu scan QR', terputus: 'Terputus', memulai: 'Memulai…', mode_uji: 'Mode uji' }[s.state] || s.state;
+    $('#badge').textContent = label;
+    $('#badge').classList.toggle('on', s.state === 'terhubung');
+    $('#statusBox').innerHTML = s.state === 'terhubung'
+      ? `✅ Bot terhubung ke nomor <b>+${esc(s.nomor)}</b> dan siap membalas.`
+      : esc(s.pesan || label);
+    $('#qrBox').innerHTML = s.qr ? `<img src="${s.qr}" alt="QR code WhatsApp">` : '';
+    $('#btnLogout').style.display = s.state === 'terhubung' ? '' : 'none';
+  } catch { $('#badge').textContent = 'Server mati?'; }
+}
+$('#btnLogout').onclick = async () => {
+  if (!confirm('Putuskan nomor ini dari bot?')) return;
+  await api('/api/logout', { method: 'POST' }); toast('Diputuskan. QR baru akan muncul.'); setTimeout(cekStatus, 2500);
+};
+
+// ---------- Simulator ----------
+const bubble = (t, kelas) => { const d = document.createElement('div'); d.className = 'bubble ' + kelas; d.innerHTML = waFormat(t); $('#hp').append(d); $('#hp').scrollTop = 1e9; };
+const catatan = (t) => { const d = document.createElement('div'); d.className = 'catatan'; d.textContent = t; $('#hp').append(d); $('#hp').scrollTop = 1e9; };
+async function simKirim() {
+  const teks = $('#simTeks').value.trim(); if (!teks) return;
+  if ($('#simpanBar').classList.contains('tampil')) catatan('⚠️ Ada perubahan belum disimpan — bot memakai versi tersimpan');
+  $('#simTeks').value = ''; bubble(teks, 'saya');
+  const r = await api('/api/simulasi', { method: 'POST', body: { teks, nama: $('#simNama').value } });
+  if (r.note) catatan(r.note);
+  for (const t of r.replies) { await new Promise((ok) => setTimeout(ok, 350)); bubble(t, 'bot'); }
+}
+$('#simKirim').onclick = simKirim;
+$('#simTeks').onkeydown = (e) => { if (e.key === 'Enter') simKirim(); };
+$('#simUlang').onclick = async () => { await api('/api/simulasi', { method: 'POST', body: { reset: true } }); $('#hp').innerHTML = ''; catatan('Chat baru dimulai — ketik apa saja'); };
+$('#simLompat').onclick = async () => { await api('/api/simulasi', { method: 'POST', body: { menitBerlalu: 1440, teks: '' } }).catch(() => {}); catatan('⏩ 1 hari berlalu…'); };
+
+// ---------- Riwayat ----------
+async function muatRiwayat() {
+  const r = await api('/api/riwayat');
+  $('#daftarRiwayat').innerHTML = r.map((x) => `
+    <div class="riwayat-item">
+      <div class="meta"><span class="tag ${x.dari}">${x.dari}</span>${esc(x.nama || '')} · ${esc(x.chat.split('@')[0])} · ${new Date(x.waktu).toLocaleString('id-ID')}${x.catatan ? ' · <i>' + esc(x.catatan) + '</i>' : ''}</div>
+      <div class="isi">${waFormat(x.teks)}</div>
+    </div>`).join('') || '<p class="bantu">Belum ada pesan.</p>';
+}
+$('#muatRiwayat').onclick = muatRiwayat;
+
+(async () => { cfg = await api('/api/config'); isiForm(); cekStatus(); setInterval(cekStatus, 3000); })();
+</script>
+</body>
+</html>
