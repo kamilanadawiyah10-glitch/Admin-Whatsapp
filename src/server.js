@@ -48,6 +48,13 @@ app.post('/api/config/reset', (req, res) => {
 app.get('/api/status', (req, res) =>
   res.json(NO_WA ? { state: 'mode_uji', pesan: 'Mode uji: WhatsApp tidak disambungkan' } : wa.status),
 );
+app.post('/api/kode', async (req, res) => {
+  try {
+    res.json({ kode: await wa.requestPairingCode(req.body?.nomor) });
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
+});
 app.post('/api/logout', async (req, res) => {
   await wa.logout();
   res.json({ ok: true });

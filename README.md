@@ -14,6 +14,8 @@ Aplikasi untuk membalas chat WhatsApp secara otomatis. **Semua kalimat bisa diub
 
 ## Cara menjalankan
 
+> 📱 **Mau gratis di HP Android?** Ikuti **[PANDUAN-HP.md](PANDUAN-HP.md)**.
+
 1. Install **Node.js 20 atau lebih baru**: https://nodejs.org
 2. Download/clone folder ini, lalu buka terminal di dalamnya:
    ```bash
@@ -30,6 +32,7 @@ Aplikasi untuk membalas chat WhatsApp secara otomatis. **Semua kalimat bisa diub
    ```
    Buka http://localhost:3000 → tab **Koneksi** → scan QR dari WhatsApp
    (*Setelan → Perangkat tertaut → Tautkan perangkat*). QR juga muncul di terminal.
+   Kalau bot dan WhatsApp ada di HP yang sama, pakai **Minta kode** (tanpa scan QR).
 
 Bot hanya membalas **selama aplikasi ini menyala**. Supaya aktif 24 jam, jalankan di komputer/laptop
 yang selalu nyala atau di VPS (misalnya dengan `pm2 start src/server.js --name bot-wa`).

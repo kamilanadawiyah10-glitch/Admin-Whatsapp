@@ -133,6 +133,17 @@ export class WhatsApp {
     await this.sock.sendPresenceUpdate('paused', jid).catch(() => {});
   }
 
+  /** Sambung pakai kode 8 huruf (WhatsApp > Perangkat tertaut > Tautkan dengan nomor telepon). */
+  async requestPairingCode(nomor) {
+    let n = String(nomor || '').replace(/\D/g, '');
+    if (n.startsWith('0')) n = '62' + n.slice(1);
+    if (n.length < 9) throw new Error('Nomor tidak valid. Contoh: 6281234567890');
+    if (this.status.state === 'terhubung') throw new Error('Sudah terhubung');
+    if (!this.sock || this.status.state !== 'menunggu_qr') throw new Error('Tunggu sebentar sampai QR muncul, lalu coba lagi');
+    const kode = await this.sock.requestPairingCode(n);
+    return kode.length === 8 ? `${kode.slice(0, 4)}-${kode.slice(4)}` : kode;
+  }
+
   async logout() {
     try {
       await this.sock?.logout();

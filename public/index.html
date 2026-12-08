@@ -100,6 +100,15 @@
         <li>Selesai! Coba kirim chat dari nomor lain ke nomor tersebut.</li>
       </ol>
       <p class="bantu">💡 Belum mau menyambungkan? Buka tab <b>Coba Bot</b> untuk mencoba balasan dulu tanpa WhatsApp.</p>
+      <div id="kodeBox" style="display:none; border-top:1px solid var(--garis); padding-top:12px">
+        <h2>Bot dan WhatsApp di HP yang sama? Pakai kode</h2>
+        <p class="bantu">QR tidak bisa di-scan dari HP yang sama. Masukkan nomor WhatsApp yang mau dijadikan bot, lalu tekan <b>Minta kode</b>.</p>
+        <div class="kirim">
+          <input type="text" id="nomorKode" inputmode="tel" placeholder="Contoh: 081234567890">
+          <button class="btn" id="btnKode">Minta kode</button>
+        </div>
+        <div id="hasilKode"></div>
+      </div>
       <button class="btn kedua" id="btnLogout" style="display:none">Putuskan / ganti nomor</button>
     </div>
   </section>
@@ -359,9 +368,23 @@ async function cekStatus() {
       ? `✅ Bot terhubung ke nomor <b>+${esc(s.nomor)}</b> dan siap membalas.`
       : esc(s.pesan || label);
     $('#qrBox').innerHTML = s.qr ? `<img src="${s.qr}" alt="QR code WhatsApp">` : '';
+    $('#kodeBox').style.display = s.state === 'menunggu_qr' ? '' : 'none';
     $('#btnLogout').style.display = s.state === 'terhubung' ? '' : 'none';
   } catch { $('#badge').textContent = 'Server mati?'; }
 }
+$('#btnKode').onclick = async () => {
+  $('#hasilKode').innerHTML = '<p class="bantu">Meminta kode…</p>';
+  try {
+    const { kode } = await api('/api/kode', { method: 'POST', body: { nomor: $('#nomorKode').value } });
+    $('#hasilKode').innerHTML = `<p style="font-size:32px;font-weight:700;letter-spacing:4px;text-align:center;margin:14px 0">${esc(kode)}</p>
+      <ol class="langkah"><li>Buka WhatsApp → <b>Perangkat tertaut → Tautkan perangkat</b>.</li>
+      <li>Ketuk <b>Tautkan dengan nomor telepon saja</b> (di bawah layar scan).</li>
+      <li>Masukkan kode di atas. Kode hanya berlaku beberapa menit.</li></ol>`;
+  } catch (e) {
+    let pesan = e.message; try { pesan = JSON.parse(pesan).error; } catch {}
+    $('#hasilKode').innerHTML = `<p class="bantu" style="color:var(--merah)">${esc(pesan)}</p>`;
+  }
+};
 $('#btnLogout').onclick = async () => {
   if (!confirm('Putuskan nomor ini dari bot?')) return;
   await api('/api/logout', { method: 'POST' }); toast('Diputuskan. QR baru akan muncul.'); setTimeout(cekStatus, 2500);
