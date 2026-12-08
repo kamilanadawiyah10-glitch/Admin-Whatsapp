@@ -1,0 +1,56 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'id.hubumk.botwa'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'id.hubumk.botwa'
+        minSdk 24
+        targetSdk 34
+        versionCode((System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger())
+        versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+    }
+
+    // Kunci tetap supaya APK versi baru bisa dipasang menimpa versi lama tanpa uninstall.
+    signingConfigs {
+        tetap {
+            storeFile file('botwa.keystore')
+            storePassword 'botbalaswa'
+            keyAlias 'botwa'
+            keyPassword 'botbalaswa'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.tetap
+        }
+        debug {
+            signingConfig signingConfigs.tetap
+        }
+    }
+
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    // Panel admin & isi bawaan diambil langsung dari folder public/ (sama dengan versi komputer)
+    sourceSets {
+        main.assets.srcDirs = ['../../public']
+    }
+}
+
+dependencies {
+    testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20240303'
+}

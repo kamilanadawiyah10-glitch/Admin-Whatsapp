@@ -2,3 +2,8 @@ node_modules/
 auth/
 data/
 *.log
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+build-log.txt

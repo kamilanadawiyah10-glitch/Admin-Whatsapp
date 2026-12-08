@@ -92,7 +92,19 @@
 <main>
   <!-- KONEKSI -->
   <section id="koneksi" class="aktif">
-    <div class="kartu">
+    <!-- Versi aplikasi Android (APK) -->
+    <div class="kartu" id="koneksiAndroid" style="display:none">
+      <h2>Aktifkan bot di HP ini</h2>
+      <div id="statusAndroid" class="bantu"></div>
+      <div id="langkahAndroid"></div>
+      <label class="switch"><input type="checkbox" data-field="bot.balasWaBiasa"> Balas juga chat di WhatsApp biasa (bukan hanya WhatsApp Business)</label>
+      <p class="bantu">⚠️ Bot membalas lewat <b>notifikasi</b> WhatsApp Business. Jadi:<br>
+        • Notifikasi WhatsApp Business harus <b>menyala</b>.<br>
+        • Chat yang sedang kamu buka di layar tidak memunculkan notifikasi, jadi tidak dibalas bot.<br>
+        • Bot hanya membalas teks.</p>
+      <p class="bantu">💡 Buka tab <b>Coba Bot</b> untuk mencoba balasan tanpa mengirim apa pun.</p>
+    </div>
+    <div class="kartu" id="koneksiWeb">
       <h2>Sambungkan nomor WhatsApp</h2>
       <div id="statusBox" class="bantu">Memeriksa status…</div>
       <div class="qr" id="qrBox"></div>
@@ -258,6 +270,12 @@ const NAMA_HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 let cfg = null;
 
 const api = async (url, opt = {}) => {
+  if (window.Android) {
+    // Di aplikasi Android: dijawab langsung oleh aplikasi, bukan server.
+    const r = JSON.parse(window.Android.call(url, opt.method || 'GET', opt.body ? JSON.stringify(opt.body) : ''));
+    if (r && r.error) throw new Error(JSON.stringify(r));
+    return r;
+  }
   const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opt, body: opt.body && JSON.stringify(opt.body) });
   if (!r.ok) throw new Error(await r.text());
   return r.json();
@@ -412,6 +430,7 @@ window.addEventListener('beforeunload', (e) => { if ($('#simpanBar').classList.c
 async function cekStatus() {
   try {
     const s = await api('/api/status');
+    if (s.state === 'android') return statusAndroid(s);
     const label = { terhubung: '● Terhubung', menunggu_qr: 'Menunggu scan QR', terputus: 'Terputus', memulai: 'Memulai…', mode_uji: 'Mode uji' }[s.state] || s.state;
     $('#badge').textContent = label;
     $('#badge').classList.toggle('on', s.state === 'terhubung');
@@ -423,6 +442,35 @@ async function cekStatus() {
     $('#btnLogout').style.display = s.state === 'terhubung' ? '' : 'none';
   } catch { $('#badge').textContent = 'Server mati?'; }
 }
+function statusAndroid(s) {
+  $('#koneksiWeb').style.display = 'none';
+  $('#koneksiAndroid').style.display = '';
+  const siap = s.izin && s.aktif;
+  $('#badge').textContent = !s.aktif ? 'Bot dimatikan' : s.izin ? '● Bot aktif' : 'Perlu izin';
+  $('#badge').classList.toggle('on', siap);
+  $('#statusAndroid').innerHTML = !s.aktif
+    ? '⏸️ Bot sedang <b>dimatikan</b>. Nyalakan di tab <b>Pengaturan</b>.'
+    : s.izin ? '✅ Bot aktif dan akan membalas chat WhatsApp Business yang masuk.'
+    : '⚠️ Bot belum bisa membaca chat. Ikuti langkah di bawah.';
+  const cek = (ok) => (ok ? '✅' : '⬜');
+  const html = `<ol class="langkah">
+    ${s.waBisnis ? '' : '<li>⬜ <b>WhatsApp Business belum terpasang</b> di HP ini. Install dulu dari Play Store.</li>'}
+    <li>${cek(s.izin)} <b>Izinkan akses notifikasi</b> untuk "Bot Balas WA".
+      ${s.izin ? '' : `<br><button class="btn kecil" data-android="izin">Buka pengaturan izin</button>
+      <br><span class="bantu">Kalau tombol izinnya abu-abu / tidak bisa diaktifkan (Android 13 ke atas):
+      buka <button class="btn kedua kecil" data-android="info">Info aplikasi</button> → ketuk <b>⋮</b> di pojok kanan atas →
+      <b>Izinkan setelan terbatas</b>, lalu coba lagi.</span>`}</li>
+    <li>${cek(s.baterai)} <b>Jangan batasi baterai</b> supaya bot tidak dimatikan HP.
+      ${s.baterai ? '' : '<br><button class="btn kecil" data-android="baterai">Atur baterai</button>'}</li>
+    <li>Pastikan notifikasi <b>WhatsApp Business</b> menyala, lalu minta teman mengirim chat untuk mencoba.</li>
+  </ol>`;
+  if ($('#langkahAndroid').dataset.html !== html) { $('#langkahAndroid').innerHTML = html; $('#langkahAndroid').dataset.html = html; }
+}
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-android]'); if (!b) return;
+  await api('/api/android/' + b.dataset.android, { method: 'POST' });
+});
+
 $('#btnKode').onclick = async () => {
   $('#hasilKode').innerHTML = '<p class="bantu">Meminta kode…</p>';
   try {

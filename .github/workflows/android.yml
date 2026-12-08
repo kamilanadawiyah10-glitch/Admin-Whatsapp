@@ -1,0 +1,54 @@
+name: Buat APK Android
+
+on:
+  push:
+    paths:
+      - 'android/**'
+      - 'public/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Tes & build APK
+        id: build
+        shell: bash
+        working-directory: android
+        run: gradle --no-daemon --stacktrace testReleaseUnitTest assembleRelease 2>&1 | tee ../build-log.txt
+
+      - name: Terbitkan APK ke halaman Releases
+        if: always()
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          files="build-log.txt"
+          if [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk BotBalasWA.apk
+            files="BotBalasWA.apk build-log.txt"
+          fi
+          gh release delete apk-terbaru --yes --cleanup-tag || true
+          gh release create apk-terbaru $files \
+            --target "${{ github.sha }}" \
+            --title "Bot Balas WA (APK terbaru) — build ${{ steps.build.outcome }}" \
+            --notes "Download **BotBalasWA.apk** di bawah lalu install di HP Android. Status build: ${{ steps.build.outcome }}. Commit: ${{ github.sha }}"

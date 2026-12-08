@@ -1,0 +1,185 @@
+package id.hubumk.botwa;
+
+import android.app.Notification;
+import android.app.PendingIntent;
+import android.app.RemoteInput;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.Parcelable;
+import android.service.notification.NotificationListenerService;
+import android.service.notification.StatusBarNotification;
+import android.util.Log;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Membaca notifikasi WhatsApp Business yang masuk, lalu membalas lewat tombol "Balas" di notifikasi.
+ */
+public class BotService extends NotificationListenerService {
+    private static final String TAG = "BotBalasWA";
+    static final String WA_BISNIS = "com.whatsapp.w4b";
+    static final String WA_BIASA = "com.whatsapp";
+    /** Pesan yang lebih lama dari ini (saat bot baru menyala) tidak dibalas. */
+    private static final long BATAS_PESAN_LAMA = 10 * 60_000L;
+
+    static volatile boolean terhubung = false;
+
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    /** Waktu pesan terakhir yang sudah diproses per chat, supaya tidak membalas dua kali. */
+    private final Map<String, Long> terakhir = new HashMap<>();
+
+    private static class Pesan {
+        String teks;
+        long waktu;
+        String pengirim; // null = pesan dari diri sendiri
+    }
+
+    @Override
+    public void onListenerConnected() {
+        terhubung = true;
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        terhubung = false;
+    }
+
+    @Override
+    public void onNotificationPosted(StatusBarNotification sbn) {
+        try {
+            proses(sbn);
+        } catch (Throwable t) {
+            Log.e(TAG, "Gagal memproses notifikasi", t);
+        }
+    }
+
+    private void proses(StatusBarNotification sbn) {
+        Bot bot = Bot.get(this);
+        JSONObject cfg = bot.config();
+        JSONObject b = cfg.optJSONObject("bot");
+        if (b == null || !b.optBoolean("aktif", true)) return;
+
+        String pkg = sbn.getPackageName();
+        boolean bisnis = WA_BISNIS.equals(pkg);
+        if (!bisnis && !(WA_BIASA.equals(pkg) && b.optBoolean("balasWaBiasa", false))) return;
+
+        Notification n = sbn.getNotification();
+        if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+        Notification.Action balas = cariTombolBalas(n);
+        if (balas == null) return; // bukan notifikasi chat
+
+        Bundle ex = n.extras;
+        CharSequence judul = ex.getCharSequence(Notification.EXTRA_TITLE);
+        CharSequence judulPercakapan = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
+        boolean grup = judulPercakapan != null;
+        if (Build.VERSION.SDK_INT >= 28) grup = grup || ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false);
+        if (grup && b.optBoolean("abaikanGrup", true)) return;
+
+        String id = null;
+        if (Build.VERSION.SDK_INT >= 26) id = n.getShortcutId();
+        if (id == null || id.isEmpty()) id = judul == null ? null : judul.toString();
+        if (id == null || id.isEmpty()) return;
+        final String chatId = (bisnis ? "" : "wa:") + id;
+
+        List<Pesan> semua = bacaPesan(ex, n, judul);
+        long now = System.currentTimeMillis();
+        Long tLama = terakhir.get(chatId);
+        long batas = tLama != null ? tLama : now - BATAS_PESAN_LAMA;
+
+        List<Pesan> baru = new ArrayList<>();
+        long maks = batas;
+        for (Pesan p : semua) {
+            if (p.waktu > batas) {
+                baru.add(p);
+                maks = Math.max(maks, p.waktu);
+            }
+        }
+        if (baru.isEmpty()) return;
+        terakhir.put(chatId, maks);
+
+        List<String> balasan = new ArrayList<>();
+        String nama = judul == null ? "" : judul.toString();
+        for (Pesan p : baru) {
+            if (p.pengirim == null) continue; // balasan kita sendiri yang muncul di notifikasi
+            nama = p.pengirim;
+            Engine.Result r = bot.handle(chatId, p.teks, nama, now);
+            bot.addLog(chatId, nama, "pelanggan", p.teks, r.note);
+            balasan.addAll(r.replies);
+        }
+        if (balasan.isEmpty()) return;
+
+        final String teks = Bot.join(balasan);
+        final String namaAkhir = nama;
+        long jeda = (long) (Math.max(0, b.optDouble("jedaKetikDetik", 1)) * 1000);
+        handler.postDelayed(() -> kirim(balas, teks, chatId, namaAkhir), jeda);
+    }
+
+    private void kirim(Notification.Action balas, String teks, String chatId, String nama) {
+        Bot bot = Bot.get(this);
+        try {
+            RemoteInput[] inputs = balas.getRemoteInputs();
+            Intent intent = new Intent();
+            Bundle hasil = new Bundle();
+            for (RemoteInput ri : inputs) hasil.putCharSequence(ri.getResultKey(), teks);
+            RemoteInput.addResultsToIntent(inputs, intent, hasil);
+            balas.actionIntent.send(this, 0, intent);
+            bot.addLog(chatId, nama, "bot", teks, null);
+        } catch (PendingIntent.CanceledException e) {
+            bot.addLog(chatId, nama, "bot", teks, "GAGAL terkirim (notifikasi sudah ditutup)");
+        } catch (Throwable t) {
+            bot.addLog(chatId, nama, "bot", teks, "GAGAL terkirim: " + t.getMessage());
+        }
+    }
+
+    private static Notification.Action cariTombolBalas(Notification n) {
+        if (n.actions == null) return null;
+        for (Notification.Action a : n.actions) {
+            RemoteInput[] ri = a.getRemoteInputs();
+            if (ri != null && ri.length > 0 && a.actionIntent != null) return a;
+        }
+        return null;
+    }
+
+    private static List<Pesan> bacaPesan(Bundle ex, Notification n, CharSequence judul) {
+        List<Pesan> out = new ArrayList<>();
+        Parcelable[] arr = ex.getParcelableArray(Notification.EXTRA_MESSAGES);
+        if (arr != null) {
+            for (Parcelable p : arr) {
+                if (!(p instanceof Bundle)) continue;
+                Bundle m = (Bundle) p;
+                CharSequence teks = m.getCharSequence("text");
+                if (teks == null) continue;
+                Pesan ps = new Pesan();
+                ps.teks = teks.toString();
+                ps.waktu = m.getLong("time");
+                CharSequence pengirim = m.getCharSequence("sender");
+                if (pengirim == null && Build.VERSION.SDK_INT >= 28) {
+                    Parcelable person = m.getParcelable("sender_person");
+                    if (person instanceof android.app.Person) pengirim = ((android.app.Person) person).getName();
+                    if (person != null && pengirim == null) pengirim = judul;
+                }
+                ps.pengirim = pengirim == null ? null : pengirim.toString();
+                out.add(ps);
+            }
+        }
+        if (out.isEmpty()) {
+            CharSequence teks = ex.getCharSequence(Notification.EXTRA_TEXT);
+            if (teks != null) {
+                Pesan ps = new Pesan();
+                ps.teks = teks.toString();
+                ps.waktu = n.when;
+                ps.pengirim = judul == null ? "" : judul.toString();
+                out.add(ps);
+            }
+        }
+        return out;
+    }
+}
