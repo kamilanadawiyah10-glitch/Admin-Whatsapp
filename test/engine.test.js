@@ -14,22 +14,23 @@ test('chat pertama mendapat sambutan berisi nama dan menu', () => {
   const r = e.handle('a', 'halo', { nama: 'Sari', now: T0 });
   assert.equal(r.replies.length, 1);
   assert.match(r.replies[0], /Halo Sari/);
-  assert.match(r.replies[0], /\*1\.\* Info Pendaftaran/);
+  assert.match(r.replies[0], /\*1\.\* Pendaftaran/);
+  assert.match(r.replies[0], /\*2\.\* Program/);
 });
 
 test('chat pertama yang langsung bertanya: sambutan + jawaban FAQ', () => {
   const r = setup().handle('a', 'Berapa harganya kak?', { now: T0 });
   assert.equal(r.replies.length, 2);
-  assert.match(r.replies[1], /Biaya mulai/);
+  assert.match(r.replies[1], /nomor pemesanan/);
 });
 
 test('pilih menu, FAQ, tidak dimengerti', () => {
   const e = setup();
   e.handle('a', 'halo', { now: T0 });
-  assert.match(e.handle('a', ' 1 ', { now: T0 + 1000 }).replies[0], /Pendaftaran sedang/);
+  assert.match(e.handle('a', ' 1 ', { now: T0 + 1000 }).replies[0], /link-pendaftaran/);
   assert.match(e.handle('a', 'Terima kasih!!', { nama: 'Sari', now: T0 + 2000 }).replies[0], /Sama-sama Sari/);
   assert.match(e.handle('a', 'asdfgh', { now: T0 + 3000 }).replies[0], /belum mengerti/);
-  assert.match(e.handle('a', 'MENU', { now: T0 + 4000 }).replies[0], /pilih menu/);
+  assert.match(e.handle('a', 'MENU', { now: T0 + 4000 }).replies[0], /pilih layanan/);
 });
 
 test('kata kunci harus kata utuh', () => {
@@ -41,7 +42,7 @@ test('kata kunci harus kata utuh', () => {
 test('alihkan ke admin membuat bot diam, "menu" memanggil lagi', () => {
   const e = setup();
   e.handle('a', 'halo', { now: T0 });
-  const r = e.handle('a', '4', { nama: 'Sari', now: T0 + 1000 });
+  const r = e.handle('a', '5', { nama: 'Sari', now: T0 + 1000 });
   assert.match(r.replies[0], /teruskan ke admin/);
   assert.equal(e.handle('a', 'halo?', { now: T0 + 60_000 }).replies.length, 0);
   assert.equal(e.handle('a', 'menu', { now: T0 + 120_000 }).replies.length, 1);
@@ -79,4 +80,32 @@ test('bot dimatikan tidak membalas', () => {
 
 test('normalize', () => {
   assert.equal(normalize('  Halo, KAK!!  '), 'halo kak');
+});
+
+test('submenu Program: pilih 2 lalu 3 = Bootcamp, 0 kembali, lalu 3 = Kemitraan', () => {
+  const e = setup();
+  e.handle('a', 'halo', { now: T0 });
+  const daftar = e.handle('a', '2', { now: T0 + 1 }).replies[0];
+  assert.match(daftar, /\*6\.\* Basecamp Milenial/);
+  assert.match(e.handle('a', '3', { now: T0 + 2 }).replies[0], /Bootcamp/);
+  assert.match(e.handle('a', '6', { now: T0 + 3 }).replies[0], /Basecamp Milenial/);
+  assert.match(e.handle('a', '0', { now: T0 + 4 }).replies[0], /Pendaftaran/);
+  assert.match(e.handle('a', '3', { now: T0 + 5 }).replies[0], /Kemitraan/);
+});
+
+test('pemesanan mengarahkan ke nomor pemesanan', () => {
+  const e = setup();
+  e.handle('a', 'halo', { now: T0 });
+  assert.match(e.handle('a', '4', { now: T0 + 1 }).replies[0], /wa\.me\//);
+});
+
+test('bicara dengan admin di luar jam layanan admin: tidak dialihkan', () => {
+  const e = setup();
+  const sabtu = new Date('2026-12-12T10:00:00').getTime();
+  e.handle('a', 'halo', { now: sabtu });
+  const r = e.handle('a', '5', { nama: 'Sari', now: sabtu + 1 });
+  assert.match(r.replies[0], /Admin hanya bisa dihubungi/);
+  assert.match(e.handle('a', 'ok', { now: sabtu + 2 }).replies[0], /belum mengerti/);
+  const malam = new Date('2026-12-08T19:00:00').getTime();
+  assert.match(setup().handle('b', '5', { now: malam }).replies[1], /Admin hanya/);
 });

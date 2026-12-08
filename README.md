@@ -4,7 +4,10 @@ Aplikasi untuk membalas chat WhatsApp secara otomatis. **Semua kalimat bisa diub
 
 ## Fitur
 - 👋 **Sambutan otomatis** saat orang pertama kali chat (dengan nama pengirim `{nama}`)
-- 📋 **Menu bernomor**: pelanggan cukup balas `1`, `2`, `3`… (misalnya info pendaftaran, biaya, jadwal)
+- 📋 **Menu bernomor**: pelanggan cukup balas `1`, `2`, `3`… (Pendaftaran, Program, Kemitraan, Pemesanan, Admin)
+- 📂 **Submenu**: misalnya *Program* → Pelatihan, Akses Pasar, Bootcamp, Studi Banding, Co-Working Space, Basecamp Milenial
+- 🔗 **Arahkan ke nomor lain** (misalnya nomor pemesanan) dengan link `https://wa.me/628xxxx`
+- ⏰ **Jam layanan admin**: "Bicara dengan Admin" hanya dialihkan di jam yang kamu tentukan
 - 🙋 **Alihkan ke admin**: menu khusus yang membuat bot berhenti, supaya kamu bisa membalas sendiri
 - ❓ **FAQ berdasarkan kata kunci**: misalnya pesan berisi "harga" atau "biaya" → jawaban otomatis
 - 🤫 **Bot otomatis diam** kalau kamu membalas manual dari HP (supaya tidak menyela)
@@ -51,9 +54,10 @@ yang selalu nyala atau di VPS (misalnya dengan `pm2 start src/server.js --name b
 ## Urutan cara bot membalas
 1. Chat baru (atau setelah lama tidak chat) → **pesan sambutan** (+ pesan di luar jam kerja jika aktif)
 2. Pesan = kata menu (`menu`, `0`, …) → tampilkan menu
-3. Pesan = kode menu (`1`, `2`, …) → balasan menu tersebut
-4. Pesan mengandung kata kunci FAQ → jawaban FAQ
-5. Selain itu → pesan "tidak dimengerti"
+3. Sedang di dalam submenu & pesan = kode pilihan submenu → penjelasan pilihan itu
+4. Pesan = kode menu (`1`, `2`, …) → balasan menu / daftar submenu / alihkan ke admin (jika di jam layanan admin)
+5. Pesan mengandung kata kunci FAQ → jawaban FAQ
+6. Selain itu → pesan "tidak dimengerti"
 
 ## Penyimpanan
 - `data/config.json` — semua kalimat & pengaturan (bisa di-backup)

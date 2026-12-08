@@ -11,12 +11,16 @@ export function normalize(text) {
     .trim();
 }
 
-export function renderMenu(cfg) {
+function renderList(pembuka, items, penutup) {
   const lines = [];
-  if (cfg.judulMenu) lines.push(cfg.judulMenu, '');
-  for (const m of cfg.menu) lines.push(`*${m.kode}.* ${m.judul}`);
-  if (cfg.penutupMenu) lines.push('', cfg.penutupMenu);
+  if (pembuka) lines.push(pembuka, '');
+  for (const m of items) lines.push(`*${m.kode}.* ${m.judul}`);
+  if (penutup) lines.push('', penutup);
   return lines.join('\n').trim();
+}
+
+export function renderMenu(cfg) {
+  return renderList(cfg.judulMenu, cfg.menu, cfg.penutupMenu);
 }
 
 function fill(template, cfg, ctx) {
@@ -31,8 +35,7 @@ function toMinutes(hhmm) {
   return (h || 0) * 60 + (m || 0);
 }
 
-export function isWithinWorkingHours(cfg, date = new Date()) {
-  const jk = cfg.jamKerja;
+export function isWithinHours(jk, date = new Date()) {
   if (!jk?.aktif) return true;
   if (!jk.hari.includes(date.getDay())) return false;
   const now = date.getHours() * 60 + date.getMinutes();
@@ -66,7 +69,7 @@ export class Engine {
   session(chatId) {
     let s = this.sessions.get(chatId);
     if (!s) {
-      s = { lastSeen: 0, pausedUntil: 0 };
+      s = { lastSeen: 0, pausedUntil: 0, posisi: null };
       this.sessions.set(chatId, s);
     }
     return s;
@@ -109,7 +112,7 @@ export class Engine {
     let note;
 
     if (isNew) {
-      if (!isWithinWorkingHours(cfg, new Date(now)) && cfg.jamKerja.pesan) {
+      if (!isWithinHours(cfg.jamKerja, new Date(now)) && cfg.jamKerja.pesan) {
         replies.push(fill(cfg.jamKerja.pesan, cfg, ctx));
       }
       // Jika pesan pertama langsung "menu", cukup kirim sambutan (sudah berisi menu)
@@ -121,12 +124,33 @@ export class Engine {
     }
 
     if (isMenuWord) {
+      s.posisi = null;
       replies.push(renderMenu(cfg));
       return { replies, note: 'Kata kunci menu' };
     }
 
+    // Sedang berada di dalam submenu? Cocokkan dulu dengan pilihan submenu.
+    const induk = s.posisi && cfg.menu.find((m) => m.id === s.posisi && m.tipe === 'submenu');
+    if (!induk) s.posisi = null;
+    const sub = induk && induk.sub.find((x) => normalize(x.kode) === norm);
+    if (sub) {
+      const isi = [fill(sub.balasan, cfg, ctx), fill(cfg.penutupSubmenu, cfg, ctx)].filter(Boolean).join('\n\n');
+      replies.push(isi);
+      return { replies, note: `${induk.judul} → ${sub.kode}. ${sub.judul}` };
+    }
+
     const item = cfg.menu.find((m) => normalize(m.kode) === norm);
     if (item) {
+      s.posisi = null;
+      if (item.tipe === 'submenu') {
+        s.posisi = item.id;
+        replies.push(renderList(fill(item.balasan, cfg, ctx), item.sub, fill(cfg.penutupSubmenu, cfg, ctx)));
+        return { replies, note: `Menu ${item.kode}: ${item.judul} (submenu)` };
+      }
+      if (item.tipe === 'admin' && !isWithinHours(cfg.jamAdmin, new Date(now))) {
+        replies.push(fill(cfg.jamAdmin.pesan, cfg, ctx));
+        return { replies, note: `Menu ${item.kode}: di luar jam layanan admin` };
+      }
       if (item.balasan) replies.push(fill(item.balasan, cfg, ctx));
       if (item.tipe === 'admin') {
         this.pauseForAdmin(chatId, now);

@@ -38,6 +38,9 @@
   .item-atas .tipe { flex: 0 0 190px; min-width: 150px; }
   .item-atas label, .item label { margin-top: 0; }
   .item textarea { margin-top: 8px; }
+  .subdaftar { margin: 10px 0 0 18px; padding-left: 12px; border-left: 3px solid #bfe3dc; }
+  .subdaftar .item { background: #fff; }
+  .subdaftar h3 { font-size: 13px; margin: 0 0 8px; color: var(--hijau-tua); }
   .btn { border: 0; border-radius: 8px; padding: 10px 16px; font: inherit; font-size: 14px; cursor: pointer; background: var(--hijau); color: #fff; font-weight: 600; }
   .btn:hover { filter: brightness(1.08); }
   .btn.kedua { background: #e9edef; color: var(--teks); }
@@ -126,13 +129,19 @@
     <div class="kartu">
       <h2>Menu pilihan</h2>
       <p class="bantu">Pelanggan cukup membalas dengan <b>kode</b>-nya (misalnya <b>1</b>) untuk mendapat balasan.
-        Pilih tipe <b>Alihkan ke admin</b> supaya bot berhenti membalas chat tersebut dan kamu bisa membalas sendiri.</p>
+        Tipe menu:<br>
+        • <b>Balas otomatis</b>: langsung mengirim penjelasan/link (misalnya Pendaftaran, Pemesanan).<br>
+        • <b>Submenu</b>: menampilkan daftar pilihan lagi (misalnya Program → Pelatihan, Bootcamp, …).<br>
+        • <b>Alihkan ke admin</b>: bot berhenti membalas chat itu supaya admin bisa membalas sendiri (hanya di jam layanan admin, atur di tab Pengaturan).<br>
+        💡 Untuk mengarahkan ke nomor lain, tulis link <span class="chip">https://wa.me/628xxxxxxxxxx</span> di balasan, pelanggan tinggal ketuk.</p>
       <label>Kalimat pembuka menu</label>
       <input type="text" data-field="judulMenu">
       <div id="daftarMenu" style="margin-top:14px"></div>
       <button class="btn kedua" id="tambahMenu">+ Tambah menu</button>
       <label>Kalimat penutup menu</label>
       <input type="text" data-field="penutupMenu">
+      <label>Kalimat penutup submenu (ditampilkan di bawah daftar & jawaban submenu)</label>
+      <input type="text" data-field="penutupSubmenu">
       <label>Kata yang menampilkan menu lagi (pisahkan dengan koma)</label>
       <input type="text" data-field="kataKunciMenu" data-list>
       <div class="preview"><div class="bantu" style="margin:0 0 6px">Pratinjau menu:</div><div class="bubble bot" id="previewMenu"></div></div>
@@ -172,6 +181,20 @@
     </div>
 
     <div class="kartu">
+      <h2>Jam layanan admin</h2>
+      <p class="bantu">Menu <b>Bicara dengan Admin</b> hanya mengalihkan ke admin di jam ini. Di luar jam ini, pelanggan mendapat pesan di bawah dan bot tetap melayani menu lain.</p>
+      <label class="switch"><input type="checkbox" data-field="jamAdmin.aktif"> Batasi jam layanan admin</label>
+      <div class="baris">
+        <div><label>Mulai</label><input type="time" data-field="jamAdmin.mulai"></div>
+        <div><label>Selesai</label><input type="time" data-field="jamAdmin.selesai"></div>
+      </div>
+      <label>Hari admin tersedia</label>
+      <div class="hari" data-hari="jamAdmin"></div>
+      <label>Pesan jika di luar jam layanan admin</label>
+      <textarea data-field="jamAdmin.pesan" rows="4"></textarea>
+    </div>
+
+    <div class="kartu">
       <h2>Jam operasional</h2>
       <label class="switch"><input type="checkbox" data-field="jamKerja.aktif"> Kirim pesan khusus di luar jam operasional</label>
       <div class="baris">
@@ -179,7 +202,7 @@
         <div><label>Selesai</label><input type="time" data-field="jamKerja.selesai"></div>
       </div>
       <label>Hari buka</label>
-      <div class="hari" id="hari"></div>
+      <div class="hari" data-hari="jamKerja"></div>
       <label>Pesan di luar jam operasional</label>
       <textarea data-field="jamKerja.pesan" rows="3"></textarea>
     </div>
@@ -264,8 +287,11 @@ function isiForm() {
     else if ('list' in el.dataset) el.value = (v || []).join(', ');
     else el.value = v ?? '';
   });
-  $('#hari').innerHTML = NAMA_HARI.map((n, i) =>
-    `<label><input type="checkbox" value="${i}" ${cfg.jamKerja.hari.includes(i) ? 'checked' : ''}> ${n}</label>`).join('');
+  document.querySelectorAll('[data-hari]').forEach((box) => {
+    const hari = cfg[box.dataset.hari].hari;
+    box.innerHTML = NAMA_HARI.map((n, i) =>
+      `<label><input type="checkbox" value="${i}" ${hari.includes(i) ? 'checked' : ''}> ${n}</label>`).join('');
+  });
   renderMenu(); renderFaq(); renderPreview();
   $('#simpanBar').classList.remove('tampil');
 }
@@ -277,8 +303,11 @@ document.addEventListener('input', (e) => {
     if ('num' in el.dataset) v = Number(v);
     if ('list' in el.dataset) v = v.split(',').map((x) => x.trim()).filter(Boolean);
     setPath(cfg, el.dataset.field, v); tandaiBerubah();
-  } else if (el.closest('#hari')) {
-    cfg.jamKerja.hari = [...document.querySelectorAll('#hari input:checked')].map((x) => Number(x.value)); tandaiBerubah();
+  } else if (el.closest('[data-hari]')) {
+    const box = el.closest('[data-hari]');
+    cfg[box.dataset.hari].hari = [...box.querySelectorAll('input:checked')].map((x) => Number(x.value)); tandaiBerubah();
+  } else if (el.dataset.sub !== undefined) {
+    cfg.menu[el.dataset.menu].sub[el.dataset.sub][el.dataset.key] = el.value; tandaiBerubah();
   } else if (el.dataset.menu !== undefined) {
     cfg.menu[el.dataset.menu][el.dataset.key] = el.value; tandaiBerubah();
   } else if (el.dataset.faq !== undefined) {
@@ -298,6 +327,7 @@ function renderMenu() {
         <div class="tipe"><label>Tipe</label>
           <select data-menu="${i}" data-key="tipe">
             <option value="balas" ${m.tipe === 'balas' ? 'selected' : ''}>Balas otomatis</option>
+            <option value="submenu" ${m.tipe === 'submenu' ? 'selected' : ''}>Submenu (daftar pilihan)</option>
             <option value="admin" ${m.tipe === 'admin' ? 'selected' : ''}>Alihkan ke admin</option>
           </select></div>
         <div style="flex:0">
@@ -305,7 +335,18 @@ function renderMenu() {
           <button class="btn hapus" title="Hapus" data-aksi="hapusMenu" data-i="${i}">🗑</button>
         </div>
       </div>
-      <textarea data-menu="${i}" data-key="balasan" rows="4" placeholder="Balasan ketika pelanggan memilih menu ini">${esc(m.balasan)}</textarea>
+      <textarea data-menu="${i}" data-key="balasan" rows="4" placeholder="${m.tipe === 'submenu' ? 'Kalimat pembuka sebelum daftar pilihan' : 'Balasan ketika pelanggan memilih menu ini'}">${esc(m.balasan)}</textarea>
+      ${m.tipe === 'submenu' ? `<div class="subdaftar"><h3>Pilihan di dalam "${esc(m.judul)}"</h3>
+        ${(m.sub || []).map((x, j) => `
+          <div class="item">
+            <div class="item-atas">
+              <div class="kode"><label>Kode</label><input type="text" data-menu="${i}" data-sub="${j}" data-key="kode" value="${esc(x.kode)}"></div>
+              <div class="judul"><label>Judul</label><input type="text" data-menu="${i}" data-sub="${j}" data-key="judul" value="${esc(x.judul)}"></div>
+              <div style="flex:0"><button class="btn hapus" title="Hapus" data-aksi="hapusSub" data-i="${i}" data-j="${j}">🗑</button></div>
+            </div>
+            <textarea data-menu="${i}" data-sub="${j}" data-key="balasan" rows="3" placeholder="Penjelasan">${esc(x.balasan)}</textarea>
+          </div>`).join('')}
+        <button class="btn kedua kecil" data-aksi="tambahSub" data-i="${i}">+ Tambah pilihan</button></div>` : ''}
     </div>`).join('') || '<p class="bantu">Belum ada menu.</p>';
 }
 
@@ -335,11 +376,17 @@ document.addEventListener('click', (e) => {
   const i = Number(b.dataset.i);
   if (b.dataset.aksi === 'hapusMenu' && confirm('Hapus menu ini?')) { cfg.menu.splice(i, 1); renderMenu(); tandaiBerubah(); }
   if (b.dataset.aksi === 'naik' && i > 0) { [cfg.menu[i - 1], cfg.menu[i]] = [cfg.menu[i], cfg.menu[i - 1]]; renderMenu(); tandaiBerubah(); }
+  if (b.dataset.aksi === 'tambahSub') {
+    const m = cfg.menu[i]; m.sub = m.sub || [];
+    const n = m.sub.map((x) => Number(x.kode)).filter((x) => !isNaN(x));
+    m.sub.push({ kode: String((n.length ? Math.max(...n) : 0) + 1), judul: 'Pilihan baru', balasan: '' }); renderMenu(); tandaiBerubah();
+  }
+  if (b.dataset.aksi === 'hapusSub' && confirm('Hapus pilihan ini?')) { cfg.menu[i].sub.splice(Number(b.dataset.j), 1); renderMenu(); tandaiBerubah(); }
   if (b.dataset.aksi === 'hapusFaq' && confirm('Hapus FAQ ini?')) { cfg.faq.splice(i, 1); renderFaq(); tandaiBerubah(); }
 });
 $('#tambahMenu').onclick = () => {
   const kodes = cfg.menu.map((m) => Number(m.kode)).filter((n) => !isNaN(n));
-  cfg.menu.push({ kode: String((kodes.length ? Math.max(...kodes) : 0) + 1), judul: 'Menu baru', tipe: 'balas', balasan: '' });
+  cfg.menu.push({ kode: String((kodes.length ? Math.max(...kodes) : 0) + 1), judul: 'Menu baru', tipe: 'balas', balasan: '', sub: [] });
   renderMenu(); tandaiBerubah();
 };
 $('#tambahFaq').onclick = () => { cfg.faq.push({ pertanyaan: 'Pertanyaan baru', kataKunci: [], jawaban: '' }); renderFaq(); tandaiBerubah(); };
@@ -347,6 +394,10 @@ $('#tambahFaq').onclick = () => { cfg.faq.push({ pertanyaan: 'Pertanyaan baru', 
 $('#btnSimpan').onclick = async () => {
   const kodes = cfg.menu.map((m) => m.kode.trim().toLowerCase());
   if (new Set(kodes).size !== kodes.length) return toast('⚠️ Ada kode menu yang sama, ganti dulu ya');
+  for (const m of cfg.menu) {
+    const k = (m.sub || []).map((x) => x.kode.trim().toLowerCase());
+    if (new Set(k).size !== k.length) return toast(`⚠️ Ada kode yang sama di submenu "${m.judul}"`);
+  }
   cfg = await api('/api/config', { method: 'PUT', body: cfg });
   isiForm(); toast('✅ Tersimpan');
 };

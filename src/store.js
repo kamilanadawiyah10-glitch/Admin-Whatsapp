@@ -18,53 +18,81 @@ export function defaultConfig() {
       jedaKetikDetik: 1,
     },
     sambutan:
-      'Halo {nama}! 👋\nSelamat datang di *Nama Usaha Kamu*.\nTerima kasih sudah menghubungi kami 🙏\n\n{menu}',
-    judulMenu: 'Silakan pilih menu dengan membalas *angkanya* saja:',
-    penutupMenu: 'Ketik *menu* kapan saja untuk kembali ke daftar ini.',
+      'Halo {nama}! 👋\nSelamat datang di *Hub UMK*.\nTerima kasih sudah menghubungi kami 🙏\n\n{menu}',
+    judulMenu: 'Silakan pilih layanan dengan membalas *angkanya* saja:',
+    penutupMenu: 'Ketik *menu* atau *0* kapan saja untuk kembali ke daftar ini.',
+    penutupSubmenu: 'Balas angka lain untuk pilihan lainnya, atau ketik *0* untuk kembali ke menu utama.',
     kataKunciMenu: ['menu', 'mulai', 'start', '0'],
     menu: [
       {
         id: id(),
         kode: '1',
-        judul: 'Info Pendaftaran',
+        judul: 'Pendaftaran',
         tipe: 'balas',
         balasan:
-          'Pendaftaran sedang *DIBUKA* ✨\n\nCara daftar:\n1. Isi formulir: (link formulir)\n2. Lakukan pembayaran\n3. Kirim bukti bayar ke nomor ini\n\nSetelah itu kamu akan dimasukkan ke grup kelas. 😊',
+          'Pendaftaran *Hub UMK* sedang *DIBUKA* ✨\n\n(Tulis penjelasan pendaftaran di sini: siapa yang bisa daftar, syarat, dan manfaatnya.)\n\nDaftar melalui link berikut:\n👉 https://link-pendaftaran-kamu\n\nKetik *0* untuk kembali ke menu utama.',
+        sub: [],
       },
       {
         id: id(),
         kode: '2',
-        judul: 'Biaya & Paket',
-        tipe: 'balas',
-        balasan: 'Berikut pilihan paket kami:\n\n• Paket A — Rp xxx\n• Paket B — Rp xxx\n\nPembayaran via transfer bank / e-wallet.',
+        judul: 'Program',
+        tipe: 'submenu',
+        balasan: 'Berikut program-program *Hub UMK* 🚀\nBalas *angkanya* untuk melihat penjelasan:',
+        sub: [
+          { id: id(), kode: '1', judul: 'Pelatihan', balasan: '*Pelatihan*\n\n(Tulis penjelasan program pelatihan di sini.)' },
+          { id: id(), kode: '2', judul: 'Akses Pasar', balasan: '*Akses Pasar*\n\n(Tulis penjelasan program akses pasar di sini.)' },
+          { id: id(), kode: '3', judul: 'Bootcamp', balasan: '*Bootcamp*\n\n(Tulis penjelasan program bootcamp di sini.)' },
+          { id: id(), kode: '4', judul: 'Studi Banding', balasan: '*Studi Banding*\n\n(Tulis penjelasan program studi banding di sini.)' },
+          { id: id(), kode: '5', judul: 'Co-Working Space', balasan: '*Co-Working Space*\n\n(Tulis penjelasan co-working space di sini: lokasi, fasilitas, jam buka.)' },
+          { id: id(), kode: '6', judul: 'Basecamp Milenial', balasan: '*Basecamp Milenial*\n\n(Tulis penjelasan Basecamp Milenial di sini.)' },
+        ],
       },
       {
         id: id(),
         kode: '3',
-        judul: 'Jadwal',
+        judul: 'Kemitraan / Kerja Sama Bisnis',
         tipe: 'balas',
-        balasan: 'Jadwal kelas:\n• Senin & Rabu, 19.00–20.30\n• Sabtu, 09.00–10.30',
+        balasan:
+          '*Kemitraan & Kerja Sama Bisnis* 🤝\n\nLayanan ini untuk *perusahaan / instansi* yang ingin bermitra dengan Hub UMK (bukan untuk pendaftaran UMKM).\n\n(Tulis bentuk kerja sama yang tersedia di sini.)\n\nSilakan kirim proposal / profil perusahaan ke:\n📧 email@contoh.com\n\nKetik *0* untuk kembali ke menu utama.',
+        sub: [],
       },
       {
         id: id(),
         kode: '4',
+        judul: 'Pemesanan',
+        tipe: 'balas',
+        balasan:
+          'Untuk *pemesanan*, silakan langsung hubungi nomor khusus pemesanan kami 🛒\n\n👉 https://wa.me/6281234567890\n(ketuk link di atas untuk langsung chat)\n\nKetik *0* untuk kembali ke menu utama.',
+        sub: [],
+      },
+      {
+        id: id(),
+        kode: '5',
         judul: 'Bicara dengan Admin',
         tipe: 'admin',
-        balasan: 'Baik {nama}, pesanmu sudah kami teruskan ke admin. Mohon tunggu sebentar ya 🙏',
+        balasan: 'Baik {nama}, pesanmu sudah kami teruskan ke admin. Silakan tulis pertanyaanmu, admin akan segera membalas 🙏',
+        sub: [],
       },
     ],
     faq: [
       {
         id: id(),
-        pertanyaan: 'Berapa harganya?',
-        kataKunci: ['harga', 'harganya', 'biaya', 'biayanya', 'price', 'pricelist'],
-        jawaban: 'Biaya mulai dari Rp xxx. Ketik *2* untuk melihat semua paket ya.',
+        pertanyaan: 'Cara daftar',
+        kataKunci: ['daftar', 'mendaftar', 'pendaftaran', 'gabung', 'join', 'registrasi'],
+        jawaban: 'Untuk info dan link pendaftaran, balas *1* ya {nama} 😊',
       },
       {
         id: id(),
-        pertanyaan: 'Lokasinya di mana?',
+        pertanyaan: 'Pesan / beli produk',
+        kataKunci: ['pesan', 'order', 'beli', 'pemesanan', 'harga', 'harganya'],
+        jawaban: 'Untuk pemesanan, silakan hubungi nomor pemesanan kami: https://wa.me/6281234567890 🛒',
+      },
+      {
+        id: id(),
+        pertanyaan: 'Lokasi / alamat',
         kataKunci: ['lokasi', 'lokasinya', 'alamat', 'alamatnya', 'dimana', 'di mana'],
-        jawaban: 'Kelas kami berlangsung *online* lewat Zoom, jadi bisa ikut dari mana saja 🌏',
+        jawaban: 'Alamat kami: (tulis alamat lengkap di sini)\n📍 Google Maps: (link maps)',
       },
       {
         id: id(),
@@ -74,6 +102,14 @@ export function defaultConfig() {
       },
     ],
     tidakDimengerti: 'Maaf, aku belum mengerti maksudmu 🙏\n\n{menu}',
+    jamAdmin: {
+      aktif: true,
+      mulai: '08:00',
+      selesai: '16:00',
+      hari: [1, 2, 3, 4, 5],
+      pesan:
+        'Mohon maaf {nama} 🙏 Admin hanya bisa dihubungi *Senin–Jumat pukul 08.00–16.00*.\nSilakan chat lagi di jam tersebut, atau pilih menu lain:\n\n{menu}',
+    },
     jamKerja: {
       aktif: false,
       mulai: '08:00',
@@ -103,8 +139,11 @@ export function normalizeConfig(cfg) {
       id: m.id || id(),
       kode: String(m.kode).trim(),
       judul: String(m.judul ?? ''),
-      tipe: m.tipe === 'admin' ? 'admin' : 'balas',
+      tipe: ['admin', 'submenu'].includes(m.tipe) ? m.tipe : 'balas',
       balasan: String(m.balasan ?? ''),
+      sub: (Array.isArray(m.sub) ? m.sub : [])
+        .filter((x) => x && String(x.kode ?? '').trim())
+        .map((x) => ({ id: x.id || id(), kode: String(x.kode).trim(), judul: String(x.judul ?? ''), balasan: String(x.balasan ?? '') })),
     }));
   c.faq = c.faq
     .filter((f) => f)
