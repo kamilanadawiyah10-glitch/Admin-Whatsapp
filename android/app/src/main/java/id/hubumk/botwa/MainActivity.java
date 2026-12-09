@@ -41,17 +41,27 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (izinNotifikasi(this)) {
-            try {
-                NotificationListenerService.requestRebind(new ComponentName(this, BotService.class));
-            } catch (Throwable ignored) {
-            }
-        }
+        if (izinNotifikasi(this) && !BotService.terhubung) sambungUlang(this);
     }
 
     @Override
     public void onBackPressed() {
         moveTaskToBack(true); // tidak menutup aplikasi
+    }
+
+    /** Paksa Android menyambungkan ulang layanan pembaca notifikasi (sering putus setelah update). */
+    static void sambungUlang(Context c) {
+        ComponentName cn = new ComponentName(c, BotService.class);
+        PackageManager pm = c.getPackageManager();
+        try {
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP);
+            pm.setComponentEnabledSetting(cn, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
+        } catch (Throwable ignored) {
+        }
+        try {
+            NotificationListenerService.requestRebind(cn);
+        } catch (Throwable ignored) {
+        }
     }
 
     static boolean izinNotifikasi(Context c) {
@@ -104,6 +114,8 @@ public class MainActivity extends Activity {
                     s.put("state", "android");
                     s.put("izin", izinNotifikasi(act));
                     s.put("terhubung", BotService.terhubung);
+                    s.put("notifTerakhir", BotService.notifTerakhir);
+                    s.put("alasanTerakhir", BotService.alasanTerakhir);
                     s.put("aktif", bot.config().optJSONObject("bot").optBoolean("aktif", true));
                     s.put("waBisnis", terpasang(act, BotService.WA_BISNIS));
                     PowerManager pm = (PowerManager) act.getSystemService(Context.POWER_SERVICE);

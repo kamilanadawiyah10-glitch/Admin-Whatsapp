@@ -31,6 +31,9 @@ public class BotService extends NotificationListenerService {
     private static final long BATAS_PESAN_LAMA = 10 * 60_000L;
 
     static volatile boolean terhubung = false;
+    /** Untuk diagnosa di tab Koneksi. */
+    static volatile long notifTerakhir = 0;
+    static volatile String alasanTerakhir = "";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     /** Waktu pesan terakhir yang sudah diproses per chat, supaya tidak membalas dua kali. */
@@ -57,10 +60,13 @@ public class BotService extends NotificationListenerService {
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
+        terhubung = true;
         try {
             proses(sbn);
         } catch (Throwable t) {
             Log.e(TAG, "Gagal memproses notifikasi", t);
+            alasanTerakhir = "error: " + t;
+            Bot.get(this).addLog("", "", "admin", String.valueOf(t), "ERROR saat membaca notifikasi");
         }
     }
 
@@ -74,11 +80,18 @@ public class BotService extends NotificationListenerService {
         String pkg = sbn.getPackageName();
         boolean bisnis = WA_BISNIS.equals(pkg);
         if (!bisnis && !(WA_BIASA.equals(pkg) && b.optBoolean("balasWaBiasa", false))) return;
+        notifTerakhir = System.currentTimeMillis();
 
         Notification n = sbn.getNotification();
-        if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+        if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) {
+            alasanTerakhir = "notifikasi ringkasan (dilewati)";
+            return;
+        }
         Notification.Action balas = cariTombolBalas(n);
-        if (balas == null) return; // bukan notifikasi chat
+        if (balas == null) { // bukan notifikasi chat
+            alasanTerakhir = "notifikasi tanpa tombol Balas (dilewati)";
+            return;
+        }
         if (!aktif) {
             long now0 = System.currentTimeMillis();
             if (now0 - terakhirInfoMati > 60_000L) {
@@ -94,7 +107,10 @@ public class BotService extends NotificationListenerService {
         CharSequence judulPercakapan = ex.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
         boolean grup = judulPercakapan != null;
         if (Build.VERSION.SDK_INT >= 28) grup = grup || ex.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false);
-        if (grup && b.optBoolean("abaikanGrup", true)) return;
+        if (grup && b.optBoolean("abaikanGrup", true)) {
+            alasanTerakhir = "chat grup (diabaikan)";
+            return;
+        }
 
         String id = null;
         if (Build.VERSION.SDK_INT >= 26) id = n.getShortcutId();
@@ -116,8 +132,12 @@ public class BotService extends NotificationListenerService {
                 maks = Math.max(maks, p.waktu);
             }
         }
-        if (baru.isEmpty()) return;
+        if (baru.isEmpty()) {
+            alasanTerakhir = "tidak ada pesan baru di notifikasi";
+            return;
+        }
         terakhir.put(chatId, maks);
+        alasanTerakhir = "diproses (" + baru.size() + " pesan)";
 
         List<String> balasan = new ArrayList<>();
         String nama = judul == null ? "" : judul.toString();

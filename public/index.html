@@ -452,6 +452,17 @@ function statusAndroid(s) {
     ? '⏸️ Bot sedang <b>dimatikan</b>. Nyalakan di tab <b>Pengaturan</b>.'
     : s.izin ? '✅ Bot aktif dan akan membalas chat WhatsApp Business yang masuk.'
     : '⚠️ Bot belum bisa membaca chat. Ikuti langkah di bawah.';
+  if (s.aktif && s.izin && !s.terhubung) {
+    $('#badge').textContent = 'Belum tersambung';
+    $('#badge').classList.remove('on');
+    $('#statusAndroid').innerHTML = `⚠️ Izin sudah ada, tapi <b>layanan bot belum tersambung</b> (biasa terjadi setelah aplikasi di-update).<br>
+      Tekan <button class="btn kecil" data-android="izin">Buka pengaturan izin</button> → <b>matikan</b> "Bot Balas WA" → <b>nyalakan lagi</b>.
+      Jika masih begini, restart HP.`;
+  } else if (s.aktif && s.izin) {
+    $('#statusAndroid').innerHTML += s.notifTerakhir
+      ? `<br>📩 Notifikasi WhatsApp Business terakhir diterima: <b>${new Date(s.notifTerakhir).toLocaleTimeString('id-ID')}</b> — ${esc(s.alasanTerakhir)}`
+      : '<br>📩 Belum ada notifikasi WhatsApp Business yang diterima sejak aplikasi dibuka. Coba kirim chat dari nomor lain.';
+  }
   const cek = (ok) => (ok ? '✅' : '⬜');
   const html = `<ol class="langkah">
     ${s.waBisnis ? '' : '<li>⬜ <b>WhatsApp Business belum terpasang</b> di HP ini. Install dulu dari Play Store.</li>'}
