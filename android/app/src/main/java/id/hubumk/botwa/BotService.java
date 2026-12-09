@@ -35,6 +35,8 @@ public class BotService extends NotificationListenerService {
     private final Handler handler = new Handler(Looper.getMainLooper());
     /** Waktu pesan terakhir yang sudah diproses per chat, supaya tidak membalas dua kali. */
     private final Map<String, Long> terakhir = new HashMap<>();
+    /** Pengaman: tidak membalas pesan bot sendiri & tidak membalas berulang-ulang. */
+    static final Penjaga penjaga = new Penjaga();
 
     private static class Pesan {
         String teks;
@@ -89,7 +91,7 @@ public class BotService extends NotificationListenerService {
         if (id == null || id.isEmpty()) return;
         final String chatId = (bisnis ? "" : "wa:") + id;
 
-        List<Pesan> semua = bacaPesan(ex, n, judul);
+        List<Pesan> semua = bacaPesan(ex, n, judul, namaSendiri(ex));
         long now = System.currentTimeMillis();
         Long tLama = terakhir.get(chatId);
         long batas = tLama != null ? tLama : now - BATAS_PESAN_LAMA;
@@ -108,7 +110,8 @@ public class BotService extends NotificationListenerService {
         List<String> balasan = new ArrayList<>();
         String nama = judul == null ? "" : judul.toString();
         for (Pesan p : baru) {
-            if (p.pengirim == null) continue; // balasan kita sendiri yang muncul di notifikasi
+            if (p.pengirim == null) continue; // pesan dari nomor ini sendiri ("Anda")
+            if (penjaga.pesanBotSendiri(chatId, p.teks, now)) continue; // balasan bot yang muncul lagi
             nama = p.pengirim;
             Engine.Result r = bot.handle(chatId, p.teks, nama, now);
             bot.addLog(chatId, nama, "pelanggan", p.teks, r.note);
@@ -117,6 +120,12 @@ public class BotService extends NotificationListenerService {
         if (balasan.isEmpty()) return;
 
         final String teks = Bot.join(balasan);
+        if (!penjaga.bolehBalas(chatId, now)) {
+            bot.addLog(chatId, nama, "bot", teks,
+                    "TIDAK dikirim: terlalu banyak balasan dalam 1 menit, bot berhenti 10 menit di chat ini (pengaman)");
+            return;
+        }
+        penjaga.catatKirim(chatId, teks, now);
         final String namaAkhir = nama;
         long jeda = (long) (Math.max(0, b.optDouble("jedaKetikDetik", 1)) * 1000);
         handler.postDelayed(() -> kirim(balas, teks, chatId, namaAkhir), jeda);
@@ -148,7 +157,29 @@ public class BotService extends NotificationListenerService {
         return null;
     }
 
-    private static List<Pesan> bacaPesan(Bundle ex, Notification n, CharSequence judul) {
+    /** Nama-nama yang berarti "diri sendiri" di notifikasi (misalnya "Anda" / "You"). */
+    private static List<String> namaSendiri(Bundle ex) {
+        List<String> out = new ArrayList<>();
+        CharSequence self = ex.getCharSequence(Notification.EXTRA_SELF_DISPLAY_NAME);
+        if (self != null) out.add(self.toString().trim());
+        if (Build.VERSION.SDK_INT >= 28) {
+            Parcelable p = ex.getParcelable(Notification.EXTRA_MESSAGING_PERSON);
+            if (p instanceof android.app.Person) {
+                CharSequence nm = ((android.app.Person) p).getName();
+                if (nm != null) out.add(nm.toString().trim());
+                String key = ((android.app.Person) p).getKey();
+                if (key != null) out.add("key:" + key);
+            }
+        }
+        return out;
+    }
+
+    private static boolean adalahDiriSendiri(List<String> sendiri, CharSequence nama, String key) {
+        if (nama != null && sendiri.contains(nama.toString().trim())) return true;
+        return key != null && sendiri.contains("key:" + key);
+    }
+
+    private static List<Pesan> bacaPesan(Bundle ex, Notification n, CharSequence judul, List<String> sendiri) {
         List<Pesan> out = new ArrayList<>();
         Parcelable[] arr = ex.getParcelableArray(Notification.EXTRA_MESSAGES);
         if (arr != null) {
@@ -161,11 +192,15 @@ public class BotService extends NotificationListenerService {
                 ps.teks = teks.toString();
                 ps.waktu = m.getLong("time");
                 CharSequence pengirim = m.getCharSequence("sender");
-                if (pengirim == null && Build.VERSION.SDK_INT >= 28) {
+                String key = null;
+                if (Build.VERSION.SDK_INT >= 28) {
                     Parcelable person = m.getParcelable("sender_person");
-                    if (person instanceof android.app.Person) pengirim = ((android.app.Person) person).getName();
-                    if (person != null && pengirim == null) pengirim = judul;
+                    if (person instanceof android.app.Person) {
+                        key = ((android.app.Person) person).getKey();
+                        if (pengirim == null) pengirim = ((android.app.Person) person).getName();
+                    }
                 }
+                if (adalahDiriSendiri(sendiri, pengirim, key)) pengirim = null;
                 ps.pengirim = pengirim == null ? null : pengirim.toString();
                 out.add(ps);
             }
