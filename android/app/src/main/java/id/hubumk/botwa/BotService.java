@@ -37,6 +37,7 @@ public class BotService extends NotificationListenerService {
     private final Map<String, Long> terakhir = new HashMap<>();
     /** Pengaman: tidak membalas pesan bot sendiri & tidak membalas berulang-ulang. */
     static final Penjaga penjaga = new Penjaga();
+    private long terakhirInfoMati = 0;
 
     private static class Pesan {
         String teks;
@@ -67,7 +68,8 @@ public class BotService extends NotificationListenerService {
         Bot bot = Bot.get(this);
         JSONObject cfg = bot.config();
         JSONObject b = cfg.optJSONObject("bot");
-        if (b == null || !b.optBoolean("aktif", true)) return;
+        if (b == null) return;
+        boolean aktif = b.optBoolean("aktif", true);
 
         String pkg = sbn.getPackageName();
         boolean bisnis = WA_BISNIS.equals(pkg);
@@ -77,6 +79,15 @@ public class BotService extends NotificationListenerService {
         if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
         Notification.Action balas = cariTombolBalas(n);
         if (balas == null) return; // bukan notifikasi chat
+        if (!aktif) {
+            long now0 = System.currentTimeMillis();
+            if (now0 - terakhirInfoMati > 60_000L) {
+                terakhirInfoMati = now0;
+                bot.addLog("", "", "admin", "Ada chat masuk, tapi tidak dibalas.",
+                        "Bot sedang DIMATIKAN. Nyalakan di tab Pengaturan → Bot aktif → Simpan");
+            }
+            return;
+        }
 
         Bundle ex = n.extras;
         CharSequence judul = ex.getCharSequence(Notification.EXTRA_TITLE);
@@ -91,7 +102,8 @@ public class BotService extends NotificationListenerService {
         if (id == null || id.isEmpty()) return;
         final String chatId = (bisnis ? "" : "wa:") + id;
 
-        List<Pesan> semua = bacaPesan(ex, n, judul, namaSendiri(ex));
+        List<String> sendiri = namaSendiri(ex);
+        List<Pesan> semua = bacaPesan(ex, n, judul, sendiri);
         long now = System.currentTimeMillis();
         Long tLama = terakhir.get(chatId);
         long batas = tLama != null ? tLama : now - BATAS_PESAN_LAMA;
@@ -110,11 +122,18 @@ public class BotService extends NotificationListenerService {
         List<String> balasan = new ArrayList<>();
         String nama = judul == null ? "" : judul.toString();
         for (Pesan p : baru) {
-            if (p.pengirim == null) continue; // pesan dari nomor ini sendiri ("Anda")
-            if (penjaga.pesanBotSendiri(chatId, p.teks, now)) continue; // balasan bot yang muncul lagi
+            if (p.pengirim == null) { // pesan dari nomor ini sendiri ("Anda")
+                bot.addLog(chatId, "Anda", "admin", p.teks, "Diabaikan: pesan dari nomor ini sendiri");
+                continue;
+            }
+            if (penjaga.pesanBotSendiri(chatId, p.teks, now)) { // balasan bot yang muncul lagi
+                bot.addLog(chatId, p.pengirim, "admin", p.teks, "Diabaikan: ini balasan bot sendiri");
+                continue;
+            }
             nama = p.pengirim;
             Engine.Result r = bot.handle(chatId, p.teks, nama, now);
-            bot.addLog(chatId, nama, "pelanggan", p.teks, r.note);
+            String hasil = r.replies.isEmpty() ? " · tidak ada balasan" : "";
+            bot.addLog(chatId, nama, "pelanggan", p.teks, r.note + hasil + " [pengirim: " + nama + ", diri: " + sendiri + "]");
             balasan.addAll(r.replies);
         }
         if (balasan.isEmpty()) return;
