@@ -109,3 +109,13 @@ test('bicara dengan admin di luar jam layanan admin: tidak dialihkan', () => {
   const malam = new Date('2026-12-08T19:00:00').getTime();
   assert.match(setup().handle('b', '5', { now: malam }).replies[1], /Admin hanya/);
 });
+
+test('mengetik judul pilihan juga bisa (mis. "Pelatihan", "program")', () => {
+  const e = setup();
+  e.handle('a', 'halo', { now: T0 });
+  assert.match(e.handle('a', 'Program', { now: T0 + 1 }).replies[0], /Basecamp Milenial/);
+  assert.match(e.handle('a', 'pelatihan', { now: T0 + 2 }).replies[0], /program pelatihan/);
+  assert.match(e.handle('a', '0', { now: T0 + 3 }).replies[0], /Pendaftaran/);
+  assert.match(e.handle('a', 'Bootcamp', { now: T0 + 4 }).replies[0], /bootcamp/);
+  assert.match(e.handle('a', '1', { now: T0 + 5 }).replies[0], /pelatihan/);
+});

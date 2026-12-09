@@ -115,11 +115,25 @@ public class Engine {
         return start <= end ? (menit >= start && menit < end) : (menit >= start || menit < end);
     }
 
+    /** Cocokkan dengan kode (mis. "2") atau judul pilihan (mis. "Pelatihan"). */
     private static JSONObject findByKode(JSONArray items, String norm) {
         for (int i = 0; items != null && i < items.length(); i++) {
             JSONObject m = items.optJSONObject(i);
             if (m != null && normalize(str(m, "kode")).equals(norm)) return m;
         }
+        for (int i = 0; items != null && i < items.length(); i++) {
+            JSONObject m = items.optJSONObject(i);
+            if (m != null && !str(m, "judul").isEmpty() && normalize(str(m, "judul")).equals(norm)) return m;
+        }
+        return null;
+    }
+
+    private String jawabSub(Session s, JSONObject induk, JSONObject sub, JSONObject cfg, String nama, Result r) {
+        s.posisi = str(induk, "id");
+        String isi = fill(str(sub, "balasan"), cfg, nama);
+        String penutup = fill(str(cfg, "penutupSubmenu"), cfg, nama);
+        r.replies.add(penutup.isEmpty() ? isi : (isi.isEmpty() ? penutup : isi + "\n\n" + penutup));
+        r.note = str(induk, "judul") + " → " + str(sub, "kode") + ". " + str(sub, "judul");
         return null;
     }
 
@@ -224,10 +238,7 @@ public class Engine {
         if (induk == null) s.posisi = null;
         JSONObject sub = induk == null ? null : findByKode(induk.optJSONArray("sub"), norm);
         if (sub != null) {
-            String isi = fill(str(sub, "balasan"), cfg, nama);
-            String penutup = fill(str(cfg, "penutupSubmenu"), cfg, nama);
-            r.replies.add(penutup.isEmpty() ? isi : (isi.isEmpty() ? penutup : isi + "\n\n" + penutup));
-            r.note = str(induk, "judul") + " → " + str(sub, "kode") + ". " + str(sub, "judul");
+            jawabSub(s, induk, sub, cfg, nama, r);
             return r;
         }
 
@@ -257,6 +268,20 @@ public class Engine {
             }
             r.note = label;
             return r;
+        }
+
+        // Judul pilihan submenu diketik langsung (mis. "pelatihan") dari mana saja
+        for (int i = 0; menu != null && i < menu.length(); i++) {
+            JSONObject m = menu.optJSONObject(i);
+            if (m == null || !"submenu".equals(str(m, "tipe"))) continue;
+            JSONArray subs = m.optJSONArray("sub");
+            for (int j = 0; subs != null && j < subs.length(); j++) {
+                JSONObject x = subs.optJSONObject(j);
+                if (x != null && !str(x, "judul").isEmpty() && normalize(str(x, "judul")).equals(norm)) {
+                    jawabSub(s, m, x, cfg, nama, r);
+                    return r;
+                }
+            }
         }
 
         JSONObject faq = findFaq(cfg, norm);

@@ -133,4 +133,14 @@ public class EngineTest {
     public void normalize() {
         assertEquals("halo kak", Engine.normalize("  Halo, KAK!!  "));
     }
+
+    @Test
+    public void mengetikJudulPilihan() {
+        e.handle("a", "halo", "", T0);
+        match(reply("a", "Program", T0 + 1), "Basecamp Milenial");
+        match(reply("a", "pelatihan", T0 + 2), "program pelatihan");
+        match(reply("a", "0", T0 + 3), "Pendaftaran");
+        match(reply("a", "Bootcamp", T0 + 4), "bootcamp");
+        match(reply("a", "1", T0 + 5), "pelatihan");
+    }
 }

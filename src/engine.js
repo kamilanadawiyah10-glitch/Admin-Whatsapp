@@ -44,6 +44,12 @@ export function isWithinHours(jk, date = new Date()) {
   return start <= end ? now >= start && now < end : now >= start || now < end;
 }
 
+// Cocokkan dengan kode (mis. "2") atau judul pilihan (mis. "Pelatihan")
+function findPilihan(items, norm) {
+  const list = items || [];
+  return list.find((m) => normalize(m.kode) === norm) || list.find((m) => normalize(m.judul) === norm) || null;
+}
+
 function findFaq(cfg, norm) {
   const padded = ` ${norm} `;
   let best = null;
@@ -132,14 +138,15 @@ export class Engine {
     // Sedang berada di dalam submenu? Cocokkan dulu dengan pilihan submenu.
     const induk = s.posisi && cfg.menu.find((m) => m.id === s.posisi && m.tipe === 'submenu');
     if (!induk) s.posisi = null;
-    const sub = induk && induk.sub.find((x) => normalize(x.kode) === norm);
+    let sub = induk && findPilihan(induk.sub, norm);
+    let subInduk = induk;
     if (sub) {
       const isi = [fill(sub.balasan, cfg, ctx), fill(cfg.penutupSubmenu, cfg, ctx)].filter(Boolean).join('\n\n');
       replies.push(isi);
-      return { replies, note: `${induk.judul} → ${sub.kode}. ${sub.judul}` };
+      return { replies, note: `${subInduk.judul} → ${sub.kode}. ${sub.judul}` };
     }
 
-    const item = cfg.menu.find((m) => normalize(m.kode) === norm);
+    const item = findPilihan(cfg.menu, norm);
     if (item) {
       s.posisi = null;
       if (item.tipe === 'submenu') {
@@ -157,6 +164,18 @@ export class Engine {
         return { replies, note: `Menu ${item.kode} → dialihkan ke admin (bot diam ${cfg.bot.jedaAdminMenit} menit)` };
       }
       return { replies, note: `Menu ${item.kode}: ${item.judul}` };
+    }
+
+    // Judul pilihan submenu diketik langsung (mis. "pelatihan") dari mana saja
+    for (const m of cfg.menu) {
+      if (m.tipe !== 'submenu') continue;
+      sub = (m.sub || []).find((x) => normalize(x.judul) === norm);
+      if (sub) {
+        subInduk = m;
+        s.posisi = m.id;
+        replies.push([fill(sub.balasan, cfg, ctx), fill(cfg.penutupSubmenu, cfg, ctx)].filter(Boolean).join('\n\n'));
+        return { replies, note: `${subInduk.judul} → ${sub.kode}. ${sub.judul}` };
+      }
     }
 
     const faq = findFaq(cfg, norm);

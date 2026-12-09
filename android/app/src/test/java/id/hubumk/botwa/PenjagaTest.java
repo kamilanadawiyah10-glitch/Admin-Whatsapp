@@ -29,13 +29,33 @@ public class PenjagaTest {
         Penjaga p = new Penjaga();
         long t = 0;
         for (int i = 0; i < Penjaga.MAKS_PER_MENIT; i++) {
-            assertTrue(p.bolehBalas("a", t));
+            assertTrue(p.bolehBalas("a", "x" + t, t));
             p.catatKirim("a", "balasan " + i, t);
             t += 1000;
         }
-        assertFalse(p.bolehBalas("a", t));
-        assertTrue(p.bolehBalas("b", t));
-        assertFalse(p.bolehBalas("a", t + 5 * 60_000L));
-        assertTrue(p.bolehBalas("a", t + Penjaga.JEDA_BLOKIR + 1));
+        assertFalse(p.bolehBalas("a", "x" + t, t));
+        assertTrue(p.bolehBalas("b", "x", t));
+        assertFalse(p.bolehBalas("a", "y", t + 2 * 60_000L));
+        assertTrue(p.bolehBalas("a", "z", t + Penjaga.JEDA_BLOKIR + 1));
+    }
+
+    @Test
+    public void berhentiJikaBalasanSamaBerulang() {
+        Penjaga p = new Penjaga();
+        for (int i = 0; i < Penjaga.MAKS_SAMA_PER_MENIT; i++) {
+            assertTrue(p.bolehBalas("a", "Untuk info pendaftaran balas 1", i * 1000L));
+            p.catatKirim("a", "Untuk info pendaftaran balas 1", i * 1000L);
+        }
+        assertFalse(p.bolehBalas("a", "Untuk info pendaftaran balas 1", 5000));
+    }
+
+    @Test
+    public void testCepatNormalTidakDiblokir() {
+        Penjaga p = new Penjaga();
+        String[] balasan = {"sambutan", "pendaftaran", "daftar program", "tidak mengerti", "daftar program", "pelatihan", "bootcamp", "menu"};
+        for (int i = 0; i < balasan.length; i++) {
+            assertTrue(p.bolehBalas("a", balasan[i], i * 3000L));
+            p.catatKirim("a", balasan[i], i * 3000L);
+        }
     }
 }

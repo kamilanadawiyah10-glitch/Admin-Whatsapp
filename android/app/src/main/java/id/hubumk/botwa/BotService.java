@@ -159,9 +159,9 @@ public class BotService extends NotificationListenerService {
         if (balasan.isEmpty()) return;
 
         final String teks = Bot.join(balasan);
-        if (!penjaga.bolehBalas(chatId, now)) {
+        if (!penjaga.bolehBalas(chatId, teks, now)) {
             bot.addLog(chatId, nama, "bot", teks,
-                    "TIDAK dikirim: terlalu banyak balasan dalam 1 menit, bot berhenti 10 menit di chat ini (pengaman)");
+                    "TIDAK dikirim: balasan berulang terlalu sering, bot berhenti 5 menit di chat ini (pengaman)");
             return;
         }
         penjaga.catatKirim(chatId, teks, now);
